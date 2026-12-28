@@ -1,560 +1,2169 @@
-import { useEffect, useId, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
-  AlertTriangle,
-  Check,
-  Download,
-  Dumbbell,
-  Flame,
-  Moon,
-  Target,
-  Wallet,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState,
+} from "react";
+import { MotionConfig, motion } from "framer-motion";
+import {
+  AlertTriangle, Ban, BarChart3, BookOpen, Bot, CalendarDays, Check, ChevronDown,
+  ChevronLeft, ChevronRight, Crosshair, Download, Droplet, Dumbbell, FileText, Grid3x3,
+  GraduationCap, HardHat, HeartPulse, Minus, Moon, PiggyBank, Play, Plus, SlidersHorizontal, Sparkles, Sun, Target, Timer,
+  Trash2, Undo2, Upload, Utensils, Wallet, X,
 } from "lucide-react";
 
-/* -------------------------------------------------------------------------- */
-/* Constantes e dados de exemplo                                              */
-/* -------------------------------------------------------------------------- */
+/* ========================================================================== */
+/* 1. Configuração: telas, áreas, hábitos e temas                             */
+/* ========================================================================== */
 
-const STORAGE_KEY = "planner-2027";
-const SLEEP_GOAL_HOURS = 8;
-const TOTAL_DAYS = 28;
+const YEAR = 2027;
+const STORAGE_KEY = "planner-2027-v2";
+const OLD_STORAGE_KEY = "planner-2027";
 
-const INITIAL_STATE = {
-  sleep: [
-    { day: "Seg", bed: "23:00", wake: "07:00" },
-    { day: "Ter", bed: "23:30", wake: "06:30" },
-    { day: "Qua", bed: "22:45", wake: "07:00" },
-    { day: "Qui", bed: "00:15", wake: "06:30" },
-    { day: "Sex", bed: "23:00", wake: "07:15" },
-    { day: "Sáb", bed: "00:30", wake: "09:30" },
-    { day: "Dom", bed: "22:30", wake: "06:45" },
-  ],
-  workout: [
-    { id: "seg", day: "Seg", label: "Peito e tríceps", done: true },
-    { id: "ter", day: "Ter", label: "Corrida leve, 5 km", done: true },
-    { id: "qua", day: "Qua", label: "Costas e bíceps", done: true },
-    { id: "qui", day: "Qui", label: "Mobilidade e core", done: false },
-    { id: "sex", day: "Sex", label: "Pernas e ombros", done: false },
-  ],
-  finance: { goal: 3000, spent: 1850 },
-  // Dias concluídos: 1 a 5 e 8 a 14
-  consistency: Array.from(
-    { length: TOTAL_DAYS },
-    (_, i) => i < 5 || (i >= 7 && i < 14)
-  ),
-  goals: [
-    "Guardar R$ 12.000 na reserva de emergência",
-    "Correr uma meia maratona até outubro",
-    "Ler 12 livros, um por mês",
-  ],
+const VIEWS = [
+  { id: "hoje", label: "Hoje", short: "Hoje", icon: Sun },
+  { id: "metas", label: "Metas 2027", short: "Metas", icon: Target },
+  { id: "semana", label: "Semana", short: "Semana", icon: CalendarDays },
+  { id: "mes", label: "Mês", short: "Mês", icon: Grid3x3 },
+  { id: "dinheiro", label: "Dinheiro", short: "Dinheiro", icon: BarChart3 },
+  { id: "revisao", label: "Revisão do mês", short: "Revisão", icon: FileText },
+  { id: "ajustes", label: "Do seu jeito", short: "Ajustes", icon: SlidersHorizontal },
+];
+
+const AREAS = [
+  { id: "corpo", label: "Corpo", icon: HeartPulse, color: "#22c55e" },
+  { id: "dinheiro", label: "Dinheiro", icon: Wallet, color: "#fbbf24" },
+  { id: "robotizz", label: "Robotizz", icon: Bot, color: "#38bdf8" },
+  { id: "dejavite", label: "Dejavite", icon: HardHat, color: "#ff6a4a" },
+  { id: "disciplina", label: "Disciplina", icon: Crosshair, color: "#c084fc" },
+  { id: "aprender", label: "Aprender", icon: GraduationCap, color: "#f472b6" },
+];
+const areaOf = (id) => AREAS.find((a) => a.id === id) ?? AREAS[0];
+
+const HABITS = [
+  { id: "sleep", label: "Sono", area: "corpo", icon: Moon, done: (d, t) => sleepHours(d) >= t.sleep },
+  { id: "water", label: "Água", area: "corpo", icon: Droplet, done: (d, t) => sum(d.water) >= t.water },
+  { id: "workout", label: "Treino", area: "corpo", icon: Dumbbell, done: (d) => d.workout === true },
+  { id: "protein", label: "Proteína", area: "corpo", icon: Utensils, done: (d, t) => sum(d.protein) >= t.protein },
+  { id: "sober", label: "Sem álcool", area: "disciplina", icon: Ban, done: (d) => d.sober === true },
+  { id: "deep", label: "Foco profundo", area: "disciplina", icon: Timer, done: (d, t) => sum(d.deep) >= t.deep },
+  { id: "reading", label: "Leitura", area: "aprender", icon: BookOpen, done: (d, t) => sum(d.reading) >= t.reading },
+];
+
+const THEMES = {
+  verde: { label: "Verde e roxo", bg: "#0a0a0a", card: "#1a1a1a", soft: "#262626", ok: "#22c55e", hi: "#c084fc" },
+  azul: { label: "Azul noturno", bg: "#03060f", card: "#0a1330", soft: "#18244a", ok: "#6aaefc", hi: "#93c5fd" },
 };
 
-/* -------------------------------------------------------------------------- */
-/* Hook e funções auxiliares                                                  */
-/* -------------------------------------------------------------------------- */
+/** Indicadores semanais das empresas. A chave também é o nome do alvo em "targets". */
+const COMPANIES = [
+  { id: "robotizz", label: "Robotizz", income: "incomeRobotizz", kpis: [["posts", "Peças publicadas"], ["leads", "Leads registrados"]] },
+  { id: "dejavite", label: "Dejavite", income: "incomeDejavite", kpis: [["visits", "Visitas técnicas"], ["quotes", "Orçamentos enviados"]] },
+];
+const KPI_KEYS = COMPANIES.flatMap((c) => c.kpis.map(([key]) => key));
 
-function useLocalStorage(key, initialValue) {
-  const [value, setValue] = useState(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(key));
-      return stored ? { ...initialValue, ...stored } : initialValue;
-    } catch {
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // Armazenamento cheio ou bloqueado: o planner segue funcionando em memória.
-    }
-  }, [key, value]);
-
-  return [value, setValue];
-}
-
-const toMinutes = (time) => {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
+/** Metas que se atualizam sozinhas com os registros do planner. */
+const AUTO_SOURCES = {
+  workout: { label: "Treinos marcados", read: (s, ok) => days(s, ok).filter((d) => d.workout).length },
+  deep: { label: "Horas de foco", read: (s, ok) => Math.round(sum(days(s, ok).map((d) => sum(d.deep))) / 60) },
+  reading: { label: "Páginas lidas", read: (s, ok) => sum(days(s, ok).map((d) => sum(d.reading))) },
+  posts: { label: "Peças publicadas (Robotizz)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.posts)) },
+  leads: { label: "Leads registrados (Robotizz)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.leads)) },
+  visits: { label: "Visitas técnicas (Dejavite)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.visits)) },
+  quotes: { label: "Orçamentos enviados (Dejavite)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.quotes)) },
+  save: { label: "Dinheiro guardado", read: (s, ok) => sum(s.money.filter((m) => m.type === "save" && ok(m.date)).map((m) => m.amount)) },
+  incomeRobotizz: { label: "Faturamento Robotizz", read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === "robotizz" && ok(m.date)).map((m) => m.amount)) },
+  incomeDejavite: { label: "Faturamento Dejavite", read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === "dejavite" && ok(m.date)).map((m) => m.amount)) },
 };
+const days = (state, ok) => Object.keys(state.days).filter(ok).map((k) => dayOf(state, k));
 
-/** Horas dormidas, considerando a virada da meia-noite (23:00 → 07:00 = 8h). */
-const getSleepHours = ({ bed, wake }) => {
-  if (!bed || !wake) return 0;
-  return ((toMinutes(wake) - toMinutes(bed) + 1440) % 1440) / 60;
+const CATEGORIES = {
+  in: ["Assinaturas", "Obras", "Serviços", "Outros"],
+  out: ["Casa", "Alimentação", "Transporte", "Saúde", "Lazer", "Tráfego pago", "Materiais", "Equipe", "Ferramentas", "Outros"],
+  save: ["Reserva", "Investimento"],
 };
+const ORIGINS = [["pessoal", "Pessoal"], ["robotizz", "Robotizz"], ["dejavite", "Dejavite"]];
+const MILESTONES = [3, 7, 14, 30, 60, 100, 200, 365];
 
-const formatHours = (hours) => {
+/* ========================================================================== */
+/* 2. Datas, números e textos                                                 */
+/* ========================================================================== */
+
+const sum = (list) => (list ?? []).reduce((total, n) => total + n, 0);
+const clamp = (n) => Math.min(100, Math.max(0, n));
+const percentOf = (value, target) => (target > 0 ? clamp((value / target) * 100) : 0);
+const newId = () => Math.random().toString(36).slice(2, 10);
+const pad = (n) => String(n).padStart(2, "0");
+
+const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = (key) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d ?? 1, 12);
+};
+const addDays = (key, n) => {
+  const d = toDate(key);
+  d.setDate(d.getDate() + n);
+  return toKey(d);
+};
+const addMonths = (month, n) => {
+  const d = toDate(`${month}-01`);
+  d.setMonth(d.getMonth() + n);
+  return toKey(d).slice(0, 7);
+};
+const diffDays = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);
+const weekOf = (key) => {
+  const monday = addDays(key, -((toDate(key).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+};
+const monthDays = (month) => {
+  const [y, m] = month.split("-").map(Number);
+  return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${pad(i + 1)}`);
+};
+const format = (key, options) => toDate(key).toLocaleDateString("pt-BR", options);
+const monthName = (month) => format(`${month}-01`, { month: "long", year: "numeric" });
+const weekdayShort = (key) => format(key, { weekday: "short" }).replace(".", "");
+const WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
+
+const number = (n, digits = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits });
+const money = (n) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const hoursText = (hours) => {
   const total = Math.round(hours * 60);
-  const minutes = total % 60;
-  return `${Math.floor(total / 60)}h${minutes ? String(minutes).padStart(2, "0") : ""}`;
+  return `${Math.floor(total / 60)}h${pad(total % 60)}`;
+};
+const plural = (n, one, many) => `${number(n)} ${n === 1 ? one : many}`;
+
+/* ========================================================================== */
+/* 3. Modelo de dados                                                         */
+/* ========================================================================== */
+
+const EMPTY_DAY = { bed: "", wake: "", water: [], protein: [], deep: [], reading: [], workout: false, sober: null, phone: false, focus: "", focusDone: false, kpis: Object.fromEntries(KPI_KEYS.map((k) => [k, 0])) };
+
+const DEFAULTS = {
+  sample: false,
+  name: "Gabriel",
+  theme: "verde",
+  cards: Object.fromEntries(HABITS.map((h) => [h.id, true])),
+  targets: { sleep: 7.5, water: 3000, workout: 5, protein: 150, deep: 180, reading: 20, posts: 3, leads: 10, visits: 8, quotes: 10, save: 30000, incomeRobotizz: 3000, incomeDejavite: 40000, spend: 6000 },
+  timer: null,
+  days: {},
+  tasks: [],
+  goals: [],
+  money: [],
+  reviews: {},
+  tips: {},
 };
 
-const formatCurrency = (value) =>
-  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dayOf = (state, key) => ({ ...EMPTY_DAY, ...state.days[key] });
 
-/** Dias seguidos até o último dia marcado. */
-const getStreak = (days) => {
-  const last = days.lastIndexOf(true);
+const sleepHours = ({ bed, wake }) => {
+  if (!bed || !wake) return 0;
+  const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  return ((minutes(wake) - minutes(bed) + 1440) % 1440) / 60;
+};
+
+const activeHabits = (state) => HABITS.filter((h) => state.cards[h.id]);
+
+const dayScore = (state, key) => {
+  const habits = activeHabits(state);
+  const day = dayOf(state, key);
+  const done = habits.filter((h) => h.done(day, state.targets)).length;
+  return { done, total: habits.length, percent: percentOf(done, habits.length) };
+};
+
+/** Dias seguidos sem álcool. O dia em aberto não quebra a sequência. */
+const soberStreak = (state, key) => {
+  let cursor = dayOf(state, key).sober === null ? addDays(key, -1) : key;
   let streak = 0;
-  while (last - streak >= 0 && days[last - streak]) streak += 1;
+  while (state.days[cursor]?.sober === true) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
   return streak;
 };
 
-const downloadJson = (data, filename) => {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json",
+/** Antes de 2027 tudo conta, para dar para testar. Depois, só registros do ano. */
+const countsForYear = (today) => (key) =>
+  Number(today.slice(0, 4)) < YEAR || key.startsWith(String(YEAR));
+
+const goalValue = (state, goal, today) =>
+  goal.auto ? AUTO_SOURCES[goal.auto].read(state, countsForYear(today)) : goal.current;
+const goalPercent = (state, goal, today) => percentOf(goalValue(state, goal, today), goal.target);
+const areaPercent = (state, area, today) => {
+  const goals = state.goals.filter((g) => g.area === area);
+  return goals.length ? Math.round(sum(goals.map((g) => goalPercent(state, g, today))) / goals.length) : 0;
+};
+
+/** Totais do mês. O limite de gastos vale só para o lado pessoal. */
+const moneyOf = (state, month) => {
+  const entries = state.money.filter((m) => m.date.startsWith(month));
+  const total = (type, origin) => sum(entries.filter((m) => m.type === type && (!origin || m.origin === origin)).map((m) => m.amount));
+  const company = (id) => ({ income: total("in", id), spent: total("out", id) });
+  return {
+    entries, income: total("in"), spent: total("out", "pessoal"), saved: total("save"), balance: total("in") - total("out"),
+    robotizz: company("robotizz"), dejavite: company("dejavite"),
+  };
+};
+
+/** Ritmo semanal necessário para fechar uma meta até 31 de dezembro. */
+const goalPace = (state, goal, today) => {
+  const left = goal.target - goalValue(state, goal, today);
+  if (goal.target <= 0) return "";
+  if (left <= 0) return "meta batida";
+  const start = today < `${YEAR}-01-01` ? `${YEAR}-01-01` : today;
+  const weeks = Math.max(1, (diffDays(start, `${YEAR}-12-31`) + 1) / 7);
+  const pace = left / weeks;
+  return `ritmo: ${number(pace, pace < 10 ? 1 : 0)} por semana`;
+};
+
+/** Meta de dinheiro guardado e quanto falta por mês até dezembro. */
+const savingPlan = (state, today) => {
+  const saved = AUTO_SOURCES.save.read(state, countsForYear(today));
+  const left = Math.max(0, state.targets.save - saved);
+  const months = today < `${YEAR}-01-01` ? 12 : today > `${YEAR}-12-31` ? 0 : 13 - Number(today.slice(5, 7));
+  return { saved, left, months, perMonth: months ? left / months : left };
+};
+
+const monthStats = (state, month, today) => {
+  const elapsed = monthDays(month).filter((k) => k <= today);
+  const habits = activeHabits(state).map((h) => {
+    const done = elapsed.filter((k) => h.done(dayOf(state, k), state.targets)).length;
+    return { ...h, count: done, percent: Math.round(percentOf(done, elapsed.length)) };
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
+  const average = habits.length ? Math.round(sum(habits.map((h) => h.percent)) / habits.length) : 0;
+  const strong = elapsed.filter((k) => dayScore(state, k).percent >= 80).length;
+  return { elapsed, habits, average, strong };
+};
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const text = (v) => (typeof v === "string" ? v : "");
+const amount = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const isDateKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** Aceita dados salvos ou importados e devolve sempre um estado válido. */
+function normalize(raw) {
+  const s = isObject(raw) ? raw : {};
+  const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
+  const numbers = (v) => (Array.isArray(v) ? v.map(amount) : []);
+  const areaId = (v) => (AREAS.some((a) => a.id === v) ? v : "disciplina");
+  const targets = { ...DEFAULTS.targets };
+  for (const key of Object.keys(targets)) {
+    if (isObject(s.targets) && Number(s.targets[key]) >= 0) targets[key] = Number(s.targets[key]);
+  }
+  const cards = { ...DEFAULTS.cards };
+  for (const key of Object.keys(cards)) if (typeof s.cards?.[key] === "boolean") cards[key] = s.cards[key];
+
+  return {
+    sample: s.sample === true,
+    name: text(s.name),
+    theme: Object.hasOwn(THEMES, s.theme) ? s.theme : "verde",
+    cards,
+    targets,
+    days: Object.fromEntries(
+      Object.entries(isObject(s.days) ? s.days : {})
+        .filter(([key, d]) => isDateKey(key) && isObject(d))
+        .map(([key, d]) => [key, {
+          bed: text(d.bed), wake: text(d.wake),
+          water: numbers(d.water), protein: numbers(d.protein), deep: numbers(d.deep), reading: numbers(d.reading),
+          workout: d.workout === true, sober: typeof d.sober === "boolean" ? d.sober : null,
+          phone: d.phone === true, focus: text(d.focus), focusDone: d.focusDone === true,
+          kpis: Object.fromEntries(KPI_KEYS.map((k) => [k, Math.max(0, amount(d.kpis?.[k]))])),
+        }])
+    ),
+    tasks: list(s.tasks).filter((t) => isDateKey(t.date)).map((t) => ({
+      id: text(t.id) || newId(), date: t.date, time: text(t.time), title: text(t.title), area: areaId(t.area), done: t.done === true,
+    })),
+    goals: list(s.goals).map((g) => ({
+      id: text(g.id) || newId(), area: areaId(g.area), title: text(g.title), unit: text(g.unit),
+      current: amount(g.current), target: amount(g.target), auto: Object.hasOwn(AUTO_SOURCES, g.auto) ? g.auto : "",
+    })),
+    money: list(s.money).filter((m) => isDateKey(m.date)).map((m) => ({
+      id: text(m.id) || newId(), date: m.date, type: Object.hasOwn(CATEGORIES, m.type) ? m.type : "out",
+      origin: ORIGINS.some(([id]) => id === m.origin) ? m.origin : "pessoal",
+      category: text(m.category) || "Outros", note: text(m.note), amount: amount(m.amount),
+    })),
+    reviews: Object.fromEntries(
+      Object.entries(isObject(s.reviews) ? s.reviews : {}).filter(([, r]) => isObject(r))
+        .map(([k, r]) => [k, { good: text(r.good), stuck: text(r.stuck), next: text(r.next), score: amount(r.score) }])
+    ),
+    timer: isObject(s.timer) && amount(s.timer.start) > 0 && amount(s.timer.minutes) > 0 ? { start: amount(s.timer.start), minutes: amount(s.timer.minutes) } : null,
+    tips: Object.fromEntries(Object.entries(isObject(s.tips) ? s.tips : {}).filter(([, v]) => typeof v === "string")),
+  };
+}
+
+function sampleState() {
+  const today = toKey(new Date());
+  const month = today.slice(0, 7);
+  const previous = addMonths(month, -1);
+  const beds = ["23:00", "23:20", "22:45", "00:10", "23:30", "00:20", "22:50"];
+  const wakes = ["06:45", "06:30", "06:40", "06:30", "06:40", "08:30", "07:00"];
+  const state = { ...DEFAULTS, sample: true, days: {}, reviews: {}, tips: {} };
+
+  for (let i = 0; i < 28; i += 1) {
+    const key = addDays(today, -i);
+    const w = (toDate(key).getDay() + 6) % 7;
+    const now = i === 0;
+    state.days[key] = {
+      ...EMPTY_DAY,
+      bed: beds[(w + (i % 3)) % 7], wake: wakes[w],
+      water: Array(now ? 5 : 8 + ((i * 5) % 6)).fill(250),
+      protein: now ? [30, 40] : [40, 35, 40, (i * 7) % 5 > 1 ? 40 : 15],
+      deep: now ? [50] : w > 4 ? [] : Array(2 + (i % 3)).fill(50),
+      reading: now ? [8] : i % 4 === 2 ? [] : [10 + ((i * 3) % 15)],
+      workout: !now && w < 6 && i % 4 !== 3,
+      sober: now ? null : i !== 24,
+      phone: i % 3 !== 0,
+      focus: now ? "Revisar as propostas abertas da Dejavite" : "",
+      kpis: { posts: w === 1 || w === 3 ? 1 : 0, leads: w < 5 ? (i % 3) + 1 : 0, visits: w < 6 ? i % 2 : 0, quotes: w < 5 ? 1 + (i % 2) : 0 },
+    };
+  }
+
+  const week = weekOf(today);
+  const plan = [
+    [0, "06:45", "Treino", "corpo"], [0, "09:00", "Revisar o funil da semana", "robotizz"],
+    [1, "08:00", "Gravar Reels", "robotizz"], [1, "14:00", "Montar orçamento de reforma", "dejavite"],
+    [2, "06:45", "Treino", "corpo"], [2, "10:00", "Visita técnica", "dejavite"],
+    [3, "08:00", "Bloco de foco: automações", "robotizz"], [3, "16:00", "Cobrar respostas de propostas", "dejavite"],
+    [4, "06:45", "Treino", "corpo"], [4, "16:00", "Fechar o caixa das duas empresas", "dinheiro"],
+    [5, "09:00", "Passar na obra", "dejavite"], [6, "18:00", "Planejar a próxima semana", "disciplina"],
+  ];
+  state.tasks = plan.map(([d, time, title, area], i) => ({
+    id: `t${i}`, date: week[d], time, title, area, done: week[d] < today,
+  }));
+
+  state.goals = [
+    ["corpo", "Treinar 220 vezes no ano", 220, "treinos", "workout"],
+    ["corpo", "Supino com 100 kg", 100, "kg", "", 70],
+    ["dinheiro", "Guardar R$ 30.000", 30000, "reais", "save"],
+    ["dinheiro", "Reserva de 6 meses", 6, "meses", "", 2],
+    ["robotizz", "Publicar 150 peças", 150, "peças", "posts"],
+    ["robotizz", "Registrar 500 leads", 500, "leads", "leads"],
+    ["dejavite", "Fazer 400 visitas técnicas", 400, "visitas", "visits"],
+    ["dejavite", "Enviar 500 orçamentos", 500, "orçamentos", "quotes"],
+    ["disciplina", "300 horas de foco profundo", 300, "horas", "deep"],
+    ["disciplina", "Planejar a semana todo domingo", 52, "domingos", "", 9],
+    ["aprender", "Ler 5.000 páginas", 5000, "páginas", "reading"],
+    ["aprender", "Concluir 4 cursos", 4, "cursos", "", 1],
+  ].map(([area, title, target, unit, auto, current = 0], i) => ({ id: `g${i}`, area, title, target, unit, auto, current }));
+
+  const entries = [
+    [2, "in", "robotizz", "Assinaturas", "Repasse das assinaturas", 1400], [3, "out", "pessoal", "Casa", "Aluguel", 1900],
+    [4, "in", "dejavite", "Obras", "Parcela de reforma", 18000], [5, "out", "pessoal", "Alimentação", "Mercado", 620],
+    [6, "save", "pessoal", "Reserva", "Guardado", 1500], [9, "out", "robotizz", "Tráfego pago", "Anúncios", 480],
+    [11, "out", "dejavite", "Materiais", "Material de obra", 7200], [12, "out", "pessoal", "Transporte", "Combustível", 310],
+    [16, "out", "pessoal", "Lazer", "Jantar", 240], [18, "in", "dejavite", "Obras", "Medição da obra", 11500],
+    [19, "out", "pessoal", "Saúde", "Academia", 160], [20, "in", "robotizz", "Assinaturas", "Novos assinantes", 650],
+    [21, "save", "pessoal", "Investimento", "Guardado", 800],
+  ];
+  state.money = [previous, month].flatMap((m) =>
+    entries.map(([d, type, origin, category, note, value], i) => ({
+      id: `${m}-${i}`, date: `${m}-${pad(d)}`, type, origin, category, note,
+      amount: m === previous ? Math.round(value * 0.9) : value,
+    }))
+  ).filter((m) => m.date <= today);
+
+  return normalize(state);
+}
+
+/* ========================================================================== */
+/* 4. Persistência: useLocalStorage + conta do Claude, quando publicado lá    */
+/* ========================================================================== */
+
+/** Aproveita as metas e o limite de gasto digitados na primeira versão. */
+function migrateOldPlanner() {
+  const old = JSON.parse(window.localStorage.getItem(OLD_STORAGE_KEY));
+  if (!isObject(old)) return null;
+  const examples = [
+    "Guardar R$ 12.000 na reserva de emergência",
+    "Correr uma meia maratona até outubro",
+    "Ler 12 livros, um por mês",
+  ];
+  const typed = (Array.isArray(old.goals) ? old.goals : []).filter((g) => text(g).trim() && !examples.includes(g));
+  if (!typed.length) return null;
+  const base = sampleState();
+  const spend = Number(old.finance?.goal);
+  return {
+    ...base,
+    targets: { ...base.targets, ...(spend > 0 ? { spend } : {}) },
+    goals: [
+      ...typed.map((title) => ({ id: newId(), area: "disciplina", title, current: 0, target: 100, unit: "%", auto: "" })),
+      ...base.goals,
+    ],
+  };
+}
+
+function useLocalStorage(key, createInitial) {
+  const [value, setValue] = useState(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(key));
+      return stored ? normalize(stored) : createInitial();
+    } catch {
+      return sampleState();
+    }
+  });
+  const save = useCallback((next) => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+      return true;
+    } catch {
+      return false;
+    }
+  }, [key]);
+  return [value, setValue, save];
+}
+
+/** JSON com chaves ordenadas, para comparar documentos sem depender da ordem. */
+const stable = (value) =>
+  value === undefined ? undefined
+    : JSON.stringify(value, (_, v) =>
+        isObject(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+
+/** Um documento de configurações e um por mês, para celular e computador não se atropelarem. */
+function toDocs(state) {
+  const { days: allDays, tasks, money: entries, ...meta } = state;
+  const docs = { meta };
+  const month = (key) => (docs[`m-${key.slice(0, 7)}`] ??= { days: {}, tasks: [], money: [] });
+  for (const [key, day] of Object.entries(allDays)) month(key).days[key] = day;
+  for (const task of tasks) month(task.date).tasks.push(task);
+  for (const entry of entries) month(entry.date).money.push(entry);
+  return docs;
+}
+function fromDocs(docs) {
+  const months = Object.keys(docs).filter((id) => id !== "meta").sort().map((id) => docs[id]);
+  return normalize({
+    ...docs.meta,
+    days: Object.assign({}, ...months.map((m) => m.days)),
+    tasks: months.flatMap((m) => m.tasks ?? []),
+    money: months.flatMap((m) => m.money ?? []),
+  });
+}
+
+const isHosted = () => typeof window.claude?.use === "function";
+
+/**
+ * Fora do Claude: salva no navegador.
+ * Publicado no Claude: salva em documentos privados da conta de quem abriu.
+ * sync: loading | cloud | saving | error | local | offline
+ */
+function usePlanner() {
+  const [state, setState, saveLocal] = useLocalStorage(STORAGE_KEY, () => migrateOldPlanner() ?? sampleState());
+  const [sync, setSync] = useState(() => (isHosted() ? "loading" : "local"));
+  const store = useRef(null);
+  store.current ??= { state, mode: isHosted() ? "loading" : "local", synced: {}, touched: false, collection: null, writing: false, timer: 0 };
+
+  const flush = useCallback(async () => {
+    const s = store.current;
+    clearTimeout(s.timer);
+    if (s.mode !== "cloud" || !s.touched || s.writing) return;
+    s.writing = true;
+    const write = async (action) => {
+      try {
+        await action();
+      } catch (error) {
+        if (error?.code !== "unavailable") throw error;
+        await new Promise((r) => setTimeout(r, 600 + Math.random() * 600));
+        await action();
+      }
+    };
+    try {
+      for (let pending = true; pending; ) {
+        pending = false;
+        const docs = toDocs(s.state);
+        for (const id of new Set([...Object.keys(docs), ...Object.keys(s.synced)])) {
+          const body = stable(docs[id]);
+          if (body === s.synced[id]) continue;
+          pending = true;
+          const ref = s.collection.doc(id);
+          await write(() => (body ? ref.set(JSON.parse(body)) : ref.delete()));
+          if (body) s.synced[id] = body;
+          else delete s.synced[id];
+        }
+      }
+      setSync("cloud");
+    } catch {
+      setSync("error");
+    } finally {
+      s.writing = false;
+    }
+  }, []);
+
+  const update = useCallback((change) => {
+    const s = store.current;
+    if (s.mode === "loading") return;
+    s.state = change(s.state);
+    s.touched = true;
+    setState(s.state);
+    if (s.mode === "cloud") {
+      setSync("saving");
+      clearTimeout(s.timer);
+      s.timer = setTimeout(flush, 800);
+    } else if (!saveLocal(s.state)) {
+      setSync("error");
+    }
+  }, [flush, saveLocal, setState]);
+
+  const useOnlyHere = useCallback(() => {
+    store.current.mode = "local";
+    setSync("offline");
+  }, []);
+
+  useEffect(() => {
+    if (!isHosted()) return undefined;
+    let active = true;
+    let unsubscribe = () => {};
+    const s = store.current;
+
+    const receive = (snapshot) => {
+      if (!active || snapshot.metadata.fromCache || s.mode === "local") return;
+      const remote = Object.fromEntries(snapshot.docs.map((d) => [d.id, d.data()]));
+      const local = toDocs(s.state);
+      const merged = {};
+      for (const id of new Set([...Object.keys(remote), ...Object.keys(local), ...Object.keys(s.synced)])) {
+        const edited = s.touched && stable(local[id]) !== s.synced[id];
+        if (edited) {
+          if (local[id]) merged[id] = local[id];
+        } else if (remote[id]) {
+          merged[id] = remote[id];
+          s.synced[id] = stable(remote[id]);
+        } else {
+          delete s.synced[id];
+        }
+      }
+      if (snapshot.docs.length && stable(merged) !== stable(local)) {
+        s.state = fromDocs(merged);
+        setState(s.state);
+      }
+      if (s.mode === "loading") {
+        s.mode = "cloud";
+        setSync("cloud");
+      }
+    };
+
+    (async () => {
+      try {
+        const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+        const id = db && user ? await user.id() : null;
+        if (!active || s.mode === "local") return;
+        if (!id) {
+          s.mode = "local";
+          setSync("local");
+          return;
+        }
+        s.collection = db.collection(`data/users/${id}`);
+        unsubscribe = s.collection.onSnapshot(receive, () => active && s.mode === "cloud" && setSync("error"));
+      } catch {
+        // A tela de carregamento oferece seguir só neste aparelho.
+      }
+    })();
+
+    const onHide = () => document.visibilityState === "hidden" && flush();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      active = false;
+      unsubscribe();
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [flush, setState]);
+
+  return { state, update, sync, useOnlyHere, retry: flush };
+}
+
+/** A data de hoje, atualizada também quando a página fica aberta até o dia seguinte. */
+function useToday() {
+  const [today, setToday] = useState(() => toKey(new Date()));
+  useEffect(() => {
+    const refresh = () => setToday(toKey(new Date()));
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  return today;
+}
+
+async function saveFile(filename, contents) {
+  if (isHosted()) {
+    const downloads = await window.claude.use("downloads");
+    if (downloads) {
+      await downloads.save({ filename, data: contents });
+      return;
+    }
+  }
+  const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+}
 
-/* -------------------------------------------------------------------------- */
-/* Componentes base                                                           */
-/* -------------------------------------------------------------------------- */
+/* ========================================================================== */
+/* 5. Dicas calculadas e contexto para o Claude                               */
+/* ========================================================================== */
 
-const gridVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.08 } },
-};
+function habitTip(state, id, date) {
+  const t = state.targets;
+  const day = dayOf(state, date);
+  const past = Array.from({ length: 14 }, (_, i) => addDays(date, -i - 1)).filter((k) => state.days[k]);
+  const average = (read) => {
+    const values = past.map((k) => read(dayOf(state, k))).filter((v) => v > 0);
+    return values.length ? sum(values) / values.length : 0;
+  };
+  const week = weekOf(date);
 
-const cardVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" } },
-};
+  if (id === "sleep") {
+    const mean = average(sleepHours);
+    if (!mean) return "Registre algumas noites para ver sua média aqui.";
+    const nights = (phone) => past.map((k) => dayOf(state, k)).filter((d) => d.phone === phone && sleepHours(d) > 0).map(sleepHours);
+    const [far, near] = [nights(true), nights(false)];
+    if (far.length > 2 && near.length > 2) {
+      const gain = Math.round((sum(far) / far.length - sum(near) / near.length) * 60);
+      if (gain >= 10) return `Nas noites com o celular longe, você dormiu ${gain} min a mais, em média.`;
+    }
+    const gap = Math.round((t.sleep - mean) * 60);
+    return gap > 0
+      ? `Sua média recente é ${hoursText(mean)}. Deitar ${gap} min mais cedo leva você à meta.`
+      : `Sua média recente é ${hoursText(mean)}, acima da meta. Mantenha o horário de deitar.`;
+  }
+  if (id === "water") {
+    const left = t.water - sum(day.water);
+    return left > 0 ? `Faltam ${number(left / 1000, 2)} L, ou ${plural(Math.ceil(left / 250), "copo", "copos")} de 250 ml.` : "Meta de água batida.";
+  }
+  if (id === "protein") {
+    const left = t.protein - sum(day.protein);
+    return left > 0 ? `Faltam ${number(left)} g, o equivalente a ${plural(Math.ceil(left / 30), "porção", "porções")} de 30 g.` : "Meta de proteína batida.";
+  }
+  if (id === "workout") {
+    const left = t.workout - week.filter((k) => dayOf(state, k).workout).length;
+    if (left <= 0) return "Meta da semana batida. O que vier agora é bônus.";
+    const free = week.filter((k) => k >= date && !dayOf(state, k).workout).length;
+    return left > free
+      ? `Faltam ${left} treinos e restam ${plural(free, "dia", "dias")}. A meta desta semana já não fecha; proteja a próxima.`
+      : `${left === 1 ? "Falta 1 treino" : `Faltam ${left} treinos`} e ${free === 1 ? "resta 1 dia" : `restam ${free} dias`} na semana.`;
+  }
+  if (id === "sober") {
+    const streak = soberStreak(state, date);
+    const next = MILESTONES.find((m) => m > streak);
+    if (!next) return "Um ano inteiro. Todas as marcas foram batidas.";
+    const start = day.sober === null ? addDays(date, -1) : date;
+    return `Mantendo o ritmo, você chega a ${next} dias em ${format(addDays(start, next - streak), { day: "numeric", month: "long" })}.`;
+  }
+  if (id === "deep") {
+    const best = past.map((k) => [k, sum(dayOf(state, k).deep)]).sort((a, b) => b[1] - a[1])[0];
+    return best?.[1]
+      ? `Seu melhor dia recente foi ${format(best[0], { weekday: "long" })}, com ${hoursText(best[1] / 60)}. O que ajudou naquele dia?`
+      : "Comece com um bloco de 25 min, sem celular por perto.";
+  }
+  const pages = past.length ? sum(past.map((k) => sum(dayOf(state, k).reading))) / past.length : 0;
+  return pages ? `Na média recente de ${number(pages, 1)} páginas por dia, você lê ${number(pages * 365)} em um ano.` : "Comece com 5 páginas antes de dormir.";
+}
 
-const focusRing =
-  "outline-none focus-visible:ring-2 focus-visible:ring-[#a855f7]";
+function buildContext(state, today) {
+  const month = today.slice(0, 7);
+  const m = moneyOf(state, month);
+  const t = state.targets;
+  const recent = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).filter((k) => state.days[k]).map((k) => {
+    const d = dayOf(state, k);
+    return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}.`;
+  });
+  const goals = state.goals.map((g) => `${areaOf(g.area).label}: ${g.title} (${number(goalValue(state, g, today))} de ${number(g.target)} ${g.unit})`);
+  const week = weekOf(today);
+  const tasks = state.tasks.filter((x) => x.date >= week[0] && x.date <= addDays(week[6], 7))
+    .map((x) => `${x.date} ${x.time || "sem hora"} ${x.title} [${x.area}]${x.done ? " (feito)" : ""}`);
+  return [
+    `Perfil: ${state.name || "a pessoa"} é sócio da Robotizz (estratégias automatizadas para traders) e da Dejavite Construtora (construção, reforma e marcenaria). Em conteúdo da Robotizz, nunca prometa lucro nem ausência de risco.`,
+    `Hoje: ${today}`,
+    `Metas diárias: sono ${t.sleep} h, água ${t.water} ml, proteína ${t.protein} g, foco ${t.deep} min, leitura ${t.reading} páginas. Treinos por semana: ${t.workout}.`,
+    `Registros recentes (o dia de hoje pode estar incompleto):\n${recent.join("\n") || "nenhum"}`,
+    `Metas de ${YEAR}:\n${goals.join("\n") || "nenhuma"}`,
+    `Agenda:\n${tasks.join("\n") || "vazia"}`,
+    `Alvos semanais das empresas: ${t.posts} peças e ${t.leads} leads na Robotizz; ${t.visits} visitas e ${t.quotes} orçamentos na Dejavite.`,
+    `Dinheiro em ${month}: Robotizz faturou ${money(m.robotizz.income)} (meta ${money(t.incomeRobotizz)}) e gastou ${money(m.robotizz.spent)}; Dejavite faturou ${money(m.dejavite.income)} (meta ${money(t.incomeDejavite)}) e gastou ${money(m.dejavite.spent)}; gastos pessoais ${money(m.spent)} (limite ${money(t.spend)}); guardado no mês ${money(m.saved)}. Meta de guardar no ano: ${money(t.save)}.`,
+  ].join("\n\n");
+}
 
-const inputClass = `w-full min-w-0 rounded-xl border border-white/10 bg-[#0a0a0a] px-4 py-3 text-base text-zinc-100 tabular-nums transition-colors [color-scheme:dark] placeholder:text-zinc-500 hover:border-white/20 ${focusRing}`;
+/* ========================================================================== */
+/* 6. Componentes base                                                        */
+/* ========================================================================== */
 
-function Card({ icon: Icon, title, aside, className = "", children }) {
+const Planner = createContext(null);
+const usePlannerContext = () => useContext(Planner);
+
+const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--hi)]";
+const inputClass = `w-full min-w-0 rounded-xl border border-white/10 bg-[var(--bg)] px-3 py-2.5 text-base text-zinc-100 [color-scheme:dark] placeholder:text-zinc-500 hover:border-white/20 ${ring}`;
+const gridMotion = { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } };
+const cardMotion = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
+
+function Grid({ className = "", children }) {
+  return (
+    <motion.div variants={gridMotion} initial="hidden" animate="visible" className={`grid gap-4 sm:gap-5 ${className}`}>
+      {children}
+    </motion.div>
+  );
+}
+
+function Card({ icon: Icon, title, subtitle, ask, aside, className = "", children }) {
   return (
     <motion.section
-      variants={cardVariants}
-      whileHover={{ y: -4, transition: { duration: 0.2 } }}
-      className={`flex min-w-0 flex-col gap-6 rounded-2xl border border-white/5 bg-[#1a1a1a] p-6 transition-colors hover:border-[#a855f7]/40 sm:p-8 ${className}`}
+      variants={cardMotion}
+      whileHover={{ y: -3, transition: { duration: 0.2 } }}
+      className={`flex min-w-0 flex-col gap-5 rounded-2xl border border-white/5 bg-[var(--card)] p-5 transition-colors hover:border-white/15 sm:p-6 ${className}`}
     >
-      <header className="flex items-center justify-between gap-4">
-        <h2 className="flex items-center gap-3 text-lg font-semibold text-zinc-50">
-          <Icon className="h-5 w-5 shrink-0 text-[#a855f7]" aria-hidden="true" />
-          {title}
-        </h2>
-        {aside && (
-          <div className="text-right text-sm text-zinc-400 tabular-nums">{aside}</div>
-        )}
-      </header>
+      {title && (
+        <header className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            {Icon && <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hi)]" aria-hidden="true" />}
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-zinc-50">{title}</h2>
+              {subtitle && <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>}
+            </div>
+          </div>
+          {ask ? <AskButton topic={ask} /> : aside}
+        </header>
+      )}
       {children}
     </motion.section>
   );
 }
 
-function Field({ label, children }) {
+function Button({ kind = "soft", className = "", children, ...props }) {
+  const kinds = {
+    main: "bg-[var(--ok)] text-[#0a0a0a] hover:brightness-110",
+    soft: "bg-white/5 text-zinc-100 hover:bg-white/10",
+    danger: "bg-red-500/15 text-red-300 hover:bg-red-500/25",
+  };
   return (
-    <label className="flex min-w-0 flex-col gap-2 text-sm text-zinc-400">
-      {label}
+    <motion.button
+      type="button"
+      whileTap={{ scale: 0.96 }}
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-default disabled:opacity-40 ${kinds[kind]} ${ring} ${className}`}
+      {...props}
+    >
       {children}
-    </label>
+    </motion.button>
   );
 }
 
-function ProgressBar({ percent, label, danger = false }) {
-  const width = Math.min(100, Math.max(0, percent));
+function IconButton({ icon: Icon, label, className = "", ...props }) {
   return (
-    <div
-      role="progressbar"
+    <button
+      type="button"
       aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(width)}
-      className="h-3 overflow-hidden rounded-full bg-white/10"
+      title={label}
+      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 ${ring} ${className}`}
+      {...props}
     >
-      <motion.div
-        className="h-full rounded-full"
-        initial={{ width: 0, backgroundColor: danger ? "#ef4444" : "#22c55e" }}
-        animate={{
-          width: `${width}%`,
-          backgroundColor: danger ? "#ef4444" : "#22c55e",
-        }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-      />
+      <Icon className="h-5 w-5" aria-hidden="true" />
+    </button>
+  );
+}
+
+function AskButton({ topic }) {
+  const { ask } = usePlannerContext();
+  return (
+    <button
+      type="button"
+      onClick={() => ask(topic)}
+      aria-label={`Pedir ao Claude: ${topic.title}`}
+      className={`-my-2 -mr-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--hi)] transition-colors hover:bg-white/5 ${ring}`}
+    >
+      <Sparkles className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden min-[400px]:inline">Pedir ao Claude</span>
+      <span className="min-[400px]:hidden">Claude</span>
+    </button>
+  );
+}
+
+function Bar({ percent, label, color = "var(--ok)", thin = false }) {
+  const width = clamp(percent);
+  return (
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(width)}
+      className={`overflow-hidden rounded-full bg-white/10 ${thin ? "h-1.5" : "h-2.5"}`}>
+      <motion.div className="h-full rounded-full" style={{ backgroundColor: color }}
+        initial={{ width: 0 }} animate={{ width: `${width}%` }} transition={{ duration: 0.5, ease: "easeOut" }} />
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Cards                                                                      */
-/* -------------------------------------------------------------------------- */
+function Ring({ percent, size = 56, color = "var(--ok)", children }) {
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 40 40" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="4" />
+        {percent > 0 && (
+          <motion.circle cx="20" cy="20" r="17" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: clamp(percent) / 100 }} transition={{ duration: 0.6, ease: "easeOut" }} />
+        )}
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-zinc-50 tabular-nums">
+        {children ?? Math.round(percent)}
+      </span>
+    </div>
+  );
+}
 
-function SleepCard({ value, onChange }) {
-  const [selected, setSelected] = useState(0);
-  const hours = value.map(getSleepHours);
-  const average = hours.reduce((sum, h) => sum + h, 0) / hours.length;
-  const scale = Math.max(10, ...hours);
-  const current = value[selected];
+function Big({ value, children }) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-400">
+      <span className="text-4xl font-semibold tracking-tight text-zinc-50 tabular-nums">{value}</span>
+      {children}
+    </p>
+  );
+}
 
-  const updateTime = (field) => (event) => {
-    const time = event.target.value;
-    onChange((days) =>
-      days.map((day, i) => (i === selected ? { ...day, [field]: time } : day))
-    );
+function Tip({ id, children }) {
+  const { state, update } = usePlannerContext();
+  const pinned = state.tips[id];
+  const unpin = () => update((s) => {
+    const { [id]: _, ...tips } = s.tips;
+    return { ...s, tips };
+  });
+  return (
+    <div className="mt-auto rounded-xl bg-white/5 p-4 text-sm leading-relaxed text-zinc-300">
+      {pinned && (
+        <div className="-mt-2 -mr-2 flex items-center justify-between font-medium text-[var(--hi)]">
+          Dica do Claude
+          <IconButton icon={X} label="Remover dica" onClick={unpin} />
+        </div>
+      )}
+      <p className="whitespace-pre-line">{pinned ?? children}</p>
+    </div>
+  );
+}
+
+function CheckBox({ checked, onChange, children, className = "" }) {
+  return (
+    <label className={`flex min-h-11 cursor-pointer items-center gap-3 ${className}`}>
+      <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
+      <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${checked ? "border-[var(--ok)] bg-[var(--ok)] text-[#0a0a0a]" : "border-white/25 text-transparent"}`}>
+        <Check className="h-4 w-4" strokeWidth={3} />
+      </span>
+      <span className={`min-w-0 break-words ${checked ? "text-zinc-400 line-through" : "text-zinc-100"}`}>{children}</span>
+    </label>
+  );
+}
+
+function Field({ label, children }) {
+  return <label className="flex min-w-0 flex-col gap-1.5 text-sm text-zinc-400">{label}{children}</label>;
+}
+
+/** Campo numérico que pode ficar vazio enquanto a pessoa digita. */
+function NumberInput({ value, onChange, ...props }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <input type="number" inputMode="decimal" min="0" step="any" className={inputClass}
+      value={draft ?? value} onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(Math.max(0, amount(e.target.value)));
+      }} {...props} />
+  );
+}
+
+function AreaSelect(props) {
+  return (
+    <select className={inputClass} {...props}>
+      {AREAS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+    </select>
+  );
+}
+
+function ConfirmButton({ children, confirm, onConfirm, ...props }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return undefined;
+    const timer = setTimeout(() => setArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  return (
+    <Button {...props} kind={armed ? "danger" : "soft"} onClick={() => {
+      if (armed) onConfirm();
+      setArmed(!armed);
+    }}>
+      {armed ? confirm : children}
+    </Button>
+  );
+}
+
+function Stepper({ label, onPrevious, onNext, nextDisabled }) {
+  return (
+    <div className="flex items-center gap-1">
+      <IconButton icon={ChevronLeft} label="Anterior" onClick={onPrevious} />
+      <span className="min-w-28 text-center text-sm font-medium text-zinc-200 first-letter:uppercase">{label}</span>
+      <IconButton icon={ChevronRight} label="Próximo" onClick={onNext} disabled={nextDisabled} />
+    </div>
+  );
+}
+
+function PageTitle({ title, subtitle, children }) {
+  return (
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 text-zinc-400">{subtitle}</p>}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+function Stat({ value, label }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xl font-semibold text-zinc-50 tabular-nums sm:text-2xl">{value}</div>
+      <div className="mt-0.5 text-sm text-zinc-400">{label}</div>
+    </div>
+  );
+}
+
+function WeekBars({ date, read, target, describe }) {
+  const { state } = usePlannerContext();
+  const week = weekOf(date);
+  const values = week.map((k) => read(dayOf(state, k)));
+  const scale = Math.max(target, ...values, 1);
+  return (
+    <div className="grid grid-cols-7 gap-2">
+      {week.map((key, i) => (
+        <div key={key} className="text-center" title={`${weekdayShort(key)}: ${describe(values[i])}`}>
+          <div className="flex h-14 items-end">
+            <motion.div className="min-h-0.5 w-full rounded-md" initial={{ height: 0 }} animate={{ height: `${(values[i] / scale) * 100}%` }}
+              style={{ backgroundColor: values[i] >= target ? "var(--ok)" : "rgba(255,255,255,.22)" }} />
+          </div>
+          <span className={`mt-1.5 block text-xs ${key === date ? "font-semibold text-[var(--hi)]" : "text-zinc-400"}`}>
+            {WEEK_LETTERS[i]}<span className="sr-only">: {describe(values[i])}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ========================================================================== */
+/* 7. Hoje                                                                    */
+/* ========================================================================== */
+
+/** Lê e altera o dia selecionado. */
+function useDay() {
+  const { state, update, date } = usePlannerContext();
+  const change = (patch) => update((s) => ({ ...s, days: { ...s.days, [date]: { ...dayOf(s, date), ...patch } } }));
+  const push = (field, value) => update((s) => {
+    const day = dayOf(s, date);
+    return { ...s, days: { ...s.days, [date]: { ...day, [field]: [...day[field], value] } } };
+  });
+  const undo = (field) => update((s) => {
+    const day = dayOf(s, date);
+    return { ...s, days: { ...s.days, [date]: { ...day, [field]: day[field].slice(0, -1) } } };
+  });
+  return { day: dayOf(state, date), change, push, undo, state, date, targets: state.targets };
+}
+
+const habitTopic = (id, title, question) => ({ title, tip: id, question });
+
+function QuickAdd({ field, options }) {
+  const { day, push, undo } = useDay();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([label, value], i) => (
+        <Button key={label} kind={i === 0 ? "main" : "soft"} onClick={() => push(field, value)}>{label}</Button>
+      ))}
+      <Button onClick={() => undo(field)} disabled={!day[field].length}>
+        <Undo2 className="h-4 w-4" aria-hidden="true" /> Desfazer
+      </Button>
+    </div>
+  );
+}
+
+function SleepCard() {
+  const { day, change, state, date, targets } = useDay();
+  const hours = sleepHours(day);
+  const MAX = 12;
+  const point = (value, radius) => {
+    const angle = Math.PI * (1 - Math.min(value, MAX) / MAX);
+    return [100 + radius * Math.cos(angle), 98 - radius * Math.sin(angle)];
   };
+  const [goalX, goalY] = point(targets.sleep, 78);
+  const status = !hours ? "sem registro" : hours >= targets.sleep ? "meta batida" : "abaixo da meta";
+  return (
+    <Card icon={Moon} title="Sono" subtitle={`Meta ${hoursText(targets.sleep)}, ${status}`}
+      ask={habitTopic("sleep", "Sono", "O que está atrapalhando meu sono e o que devo mudar hoje à noite?")}>
+      <div className="relative mx-auto w-full max-w-72">
+        <svg viewBox="0 0 200 106" className="w-full" role="img" aria-label={`${hoursText(hours)} dormidas, meta de ${hoursText(targets.sleep)}`}>
+          <path d="M22 98 A78 78 0 0 1 178 98" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="11" />
+          {hours > 0 && (
+            <motion.path d="M22 98 A78 78 0 0 1 178 98" fill="none" stroke="var(--ok)" strokeWidth="11"
+              initial={{ pathLength: 0 }} animate={{ pathLength: Math.min(hours, MAX) / MAX }} transition={{ duration: 0.6 }} />
+          )}
+          <circle cx={goalX} cy={goalY} r="6" fill="#fff" stroke="var(--card)" strokeWidth="2.5" />
+        </svg>
+        <div className="absolute inset-x-0 bottom-0 text-center">
+          <div className="text-4xl font-semibold tracking-tight text-zinc-50 tabular-nums">{hoursText(hours)}</div>
+          <div className="text-sm text-zinc-400">dormidas</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+        <Field label="Deitei"><input type="time" value={day.bed} onChange={(e) => change({ bed: e.target.value })} className={inputClass} /></Field>
+        <Field label="Acordei"><input type="time" value={day.wake} onChange={(e) => change({ wake: e.target.value })} className={inputClass} /></Field>
+      </div>
+      <CheckBox checked={day.phone} onChange={() => change({ phone: !day.phone })}>Celular longe 30 min antes de dormir</CheckBox>
+      <Tip id="sleep">{habitTip(state, "sleep", date)}</Tip>
+    </Card>
+  );
+}
+
+function WaterCard() {
+  const { day, state, date, targets } = useDay();
+  const total = sum(day.water);
+  const cups = Math.max(1, Math.round(targets.water / 250));
+  const filled = Math.floor(total / 250);
+  return (
+    <Card icon={Droplet} title="Água" subtitle={`Meta ${number(targets.water / 1000, 2)} L, ${plural(cups, "copo", "copos")}`}
+      ask={habitTopic("water", "Água", "Como distribuo minha água ao longo do dia para bater a meta?")}>
+      <Big value={`${number(total / 1000, 2)} L`}>{filled} de {cups} copos</Big>
+      <div className="flex gap-1" aria-hidden="true">
+        {Array.from({ length: Math.min(cups, 24) }, (_, i) => (
+          <span key={i} className="h-10 flex-1 rounded-md transition-colors duration-300"
+            style={{ backgroundColor: i < filled ? "var(--ok)" : "rgba(255,255,255,.08)" }} />
+        ))}
+      </div>
+      <QuickAdd field="water" options={[["+ copo", 250], ["+ garrafa", 500]]} />
+      <WeekBars date={date} read={(d) => sum(d.water)} target={targets.water} describe={(n) => `${number(n / 1000, 2)} L`} />
+      <Tip id="water">{habitTip(state, "water", date)}</Tip>
+    </Card>
+  );
+}
+
+function WorkoutCard() {
+  const { day, change, state, date, targets } = useDay();
+  const { update, today } = usePlannerContext();
+  const week = weekOf(date);
+  const done = week.filter((k) => dayOf(state, k).workout).length;
+  const toggle = (key) => update((s) => ({ ...s, days: { ...s.days, [key]: { ...dayOf(s, key), workout: !dayOf(s, key).workout } } }));
+  return (
+    <Card icon={Dumbbell} title="Treino" subtitle={`Meta ${targets.workout}x por semana`}
+      ask={habitTopic("workout", "Treino", "Como encaixo os treinos que faltam nesta semana?")}>
+      <Big value={`${done}/${targets.workout}`}>nesta semana</Big>
+      <div className="grid grid-cols-7 gap-1.5">
+        {week.map((key, i) => {
+          const checked = dayOf(state, key).workout;
+          return (
+            <button key={key} type="button" disabled={key > today} onClick={() => toggle(key)} aria-pressed={checked}
+              aria-label={`Treino de ${format(key, { weekday: "long", day: "numeric" })}`}
+              className={`flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-xs transition-colors disabled:cursor-default disabled:opacity-40 ${checked ? "bg-[var(--ok)] font-semibold text-[#0a0a0a]" : "bg-white/5 text-zinc-400 hover:bg-white/10"} ${key === date ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
+              {WEEK_LETTERS[i]}
+              <Check className={`h-4 w-4 ${checked ? "" : "opacity-0"}`} strokeWidth={3} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+      <Button kind={day.workout ? "soft" : "main"} onClick={() => change({ workout: !day.workout })}>
+        {day.workout ? "Desmarcar treino do dia" : "Marcar treino do dia"}
+      </Button>
+      <Tip id="workout">{habitTip(state, "workout", date)}</Tip>
+    </Card>
+  );
+}
+
+/** Cronômetro de foco. Fica salvo no planner, então sobrevive a recarregar a página. */
+function FocusTimer() {
+  const { state, update, today } = usePlannerContext();
+  const { timer } = state;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!timer) return undefined;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [timer]);
+  if (!timer) {
+    return <Button onClick={() => update((s) => ({ ...s, timer: { start: Date.now(), minutes: 50 } }))}><Play className="h-4 w-4" aria-hidden="true" /> Iniciar bloco de 50 min</Button>;
+  }
+  const elapsed = Math.max(0, (now - timer.start) / 1000);
+  const left = Math.max(0, Math.ceil(timer.minutes * 60 - elapsed));
+  const done = Math.min(timer.minutes, Math.floor(elapsed / 60));
+  const finish = () => update((s) => {
+    const day = dayOf(s, today);
+    return { ...s, timer: null, days: done ? { ...s.days, [today]: { ...day, deep: [...day.deep, done] } } : s.days };
+  });
+  return (
+    <div className="flex items-center gap-4 rounded-xl bg-white/5 p-4">
+      <Ring percent={percentOf(elapsed, timer.minutes * 60)} size={72}>{`${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</Ring>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-sm text-zinc-300">{left ? "Foco em andamento" : "Bloco concluído"}</p>
+        <Button kind={left ? "soft" : "main"} onClick={finish}>{done ? `Registrar ${done} min` : "Cancelar"}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Indicadores da semana de uma empresa, lançados no dia selecionado. */
+function CompanyCard({ company }) {
+  const { day, change, state, date, targets } = useDay();
+  const { today } = usePlannerContext();
+  const area = areaOf(company.id);
+  const week = weekOf(date);
+  const add = (key, n) => change({ kpis: { ...day.kpis, [key]: Math.max(0, day.kpis[key] + n) } });
+  return (
+    <Card icon={area.icon} title={company.label} subtitle="Indicadores da semana" ask={areaTopic(area)}>
+      {company.kpis.map(([key, label]) => {
+        const total = sum(week.map((k) => dayOf(state, k).kpis[key]));
+        return (
+          <div key={key}>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-zinc-100">{label}</p>
+                <p className="text-sm text-zinc-400 tabular-nums"><span className="text-xl font-semibold text-zinc-50">{total}</span> de {targets[key]}, {day.kpis[key]} {date === today ? "hoje" : "neste dia"}</p>
+              </div>
+              <div className="flex gap-1">
+                <IconButton icon={Minus} label={`Tirar 1 de ${label}`} disabled={!day.kpis[key]} onClick={() => add(key, -1)} className="disabled:opacity-30" />
+                <IconButton icon={Plus} label={`Somar 1 em ${label}`} onClick={() => add(key, 1)} className="bg-white/5" />
+              </div>
+            </div>
+            <Bar percent={percentOf(total, targets[key])} label={`${label} na semana`} color={area.color} />
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
+function CounterCard({ habit, value, unit, options, read, target, describe, question }) {
+  const { state, date } = useDay();
+  return (
+    <Card icon={habit.icon} title={habit.label} subtitle={`Meta ${describe(target)} por dia`}
+      ask={habitTopic(habit.id, habit.label, question)}>
+      <Big value={describe(value)}>{value >= target ? "meta batida" : `faltam ${describe(target - value)}`}</Big>
+      <Bar percent={percentOf(value, target)} label={`${habit.label}: ${unit}`} />
+      <QuickAdd field={habit.id} options={options} />
+      {habit.id === "deep" && <FocusTimer />}
+      <WeekBars date={date} read={read} target={target} describe={describe} />
+      <Tip id={habit.id}>{habitTip(state, habit.id, date)}</Tip>
+    </Card>
+  );
+}
+
+function SoberCard() {
+  const { day, change, state, date } = useDay();
+  const streak = soberStreak(state, date);
+  const next = MILESTONES.find((m) => m > streak) ?? streak;
+  return (
+    <Card icon={Ban} title="Sem álcool" subtitle={`Próxima marca: ${next} dias`}
+      ask={habitTopic("sober", "Sem álcool", "Como mantenho a sequência em eventos sociais?")}>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-5xl font-semibold tracking-tight text-zinc-50 tabular-nums">{streak}</div>
+          <div className="mt-1 text-sm text-zinc-400">{streak === 1 ? "dia seguido" : "dias seguidos"}</div>
+        </div>
+        <Ring percent={percentOf(streak, next)} size={84}>{next}</Ring>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {MILESTONES.slice(0, 6).map((m) => (
+          <span key={m} className={`rounded-lg px-2.5 py-1 text-sm tabular-nums ${streak >= m ? "bg-[var(--ok)] font-semibold text-[#0a0a0a]" : "bg-white/5 text-zinc-400"}`}>{m} dias</span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button kind={day.sober === true ? "main" : "soft"} aria-pressed={day.sober === true} onClick={() => change({ sober: day.sober === true ? null : true })}>
+          {day.sober === true && <Check className="h-4 w-4" aria-hidden="true" />} Dia sem álcool
+        </Button>
+        <Button aria-pressed={day.sober === false} className={day.sober === false ? "ring-2 ring-[var(--hi)]" : ""} onClick={() => change({ sober: day.sober === false ? null : false })}>Bebi neste dia</Button>
+      </div>
+      <Tip id="sober">{habitTip(state, "sober", date)}</Tip>
+    </Card>
+  );
+}
+
+function HabitCard({ habit }) {
+  const { day, targets } = useDay();
+  if (habit.id === "sleep") return <SleepCard />;
+  if (habit.id === "water") return <WaterCard />;
+  if (habit.id === "workout") return <WorkoutCard />;
+  if (habit.id === "sober") return <SoberCard />;
+  const props = {
+    protein: { unit: "gramas", options: [["+20 g", 20], ["+30 g", 30], ["+40 g", 40]], describe: (n) => `${number(n)} g`, question: "Que refeições me ajudam a bater a proteína hoje?" },
+    deep: { unit: "minutos", options: [["+50 min", 50], ["+25 min", 25], ["+90 min", 90]], describe: (n) => hoursText(n / 60), question: "Quando devo encaixar meus blocos de foco e em quê?" },
+    reading: { unit: "páginas", options: [["+10 pág.", 10], ["+5", 5], ["+20", 20]], describe: (n) => `${number(n)} pág.`, question: "Como crio constância na leitura?" },
+  }[habit.id];
+  return <CounterCard habit={habit} value={sum(day[habit.id])} target={targets[habit.id]} read={(d) => sum(d[habit.id])} {...props} />;
+}
+
+function TaskForm({ date, onClose }) {
+  const { update } = usePlannerContext();
+  const [draft, setDraft] = useState({ title: "", time: "", area: "robotizz" });
+  const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
+  const submit = (e) => {
+    e.preventDefault();
+    if (!draft.title.trim()) return;
+    update((s) => ({ ...s, tasks: [...s.tasks, { ...draft, title: draft.title.trim(), id: newId(), date, done: false }] }));
+    onClose();
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl bg-white/5 p-3">
+      <input autoFocus aria-label="Tarefa" placeholder="O que precisa ser feito?" value={draft.title} onChange={set("title")} className={inputClass} />
+      <input type="time" aria-label="Horário (opcional)" value={draft.time} onChange={set("time")} className={inputClass} />
+      <AreaSelect aria-label="Área" value={draft.area} onChange={set("area")} />
+      <div className="flex gap-2">
+        <Button kind="main" type="submit" className="flex-1">Salvar</Button>
+        <IconButton icon={X} label="Cancelar" onClick={onClose} />
+      </div>
+    </form>
+  );
+}
+
+function TaskList({ date, compact = false }) {
+  const { state, update } = usePlannerContext();
+  const [adding, setAdding] = useState(false);
+  const tasks = state.tasks.filter((t) => t.date === date).sort((a, b) => (a.time || "99") < (b.time || "99") ? -1 : 1);
+  const toggle = (id) => update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  const remove = (id) => update((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }));
+  return (
+    <div className="flex flex-col gap-1">
+      {tasks.map((task) => (
+        <div key={task.id} className={`flex items-center gap-1 ${compact ? "rounded-xl bg-white/5 py-1 pl-2" : ""}`}>
+          <CheckBox checked={task.done} onChange={() => toggle(task.id)} className="min-w-0 flex-1">
+            <span className={compact ? "text-sm" : ""}>{task.title}</span>
+            <span className="flex items-center gap-1.5 text-xs text-zinc-400 tabular-nums">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: areaOf(task.area).color }} />
+              {task.time && `${task.time} `}{areaOf(task.area).label}
+            </span>
+          </CheckBox>
+          <IconButton icon={Trash2} label={`Excluir ${task.title}`} onClick={() => remove(task.id)} />
+        </div>
+      ))}
+      {!tasks.length && !adding && <p className="py-2 text-sm text-zinc-400">Nada marcado.</p>}
+      {adding ? <TaskForm date={date} onClose={() => setAdding(false)} /> : (
+        <Button className="mt-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar</Button>
+      )}
+    </div>
+  );
+}
+
+function SampleNotice() {
+  const { state, update } = usePlannerContext();
+  if (!state.sample) return null;
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/5 px-5 py-3 text-sm text-zinc-300">
+      Os números são de exemplo. Ao começar, as metas ficam e os registros são apagados.
+      <ConfirmButton confirm="Apagar os registros?" onConfirm={() => update(startFresh)}>Começar o meu</ConfirmButton>
+    </div>
+  );
+}
+/** Limpa os registros e mantém metas, alvos e aparência, com o progresso em zero. */
+const startFresh = (s) => ({
+  ...s, sample: false, days: {}, tasks: [], money: [], reviews: {}, tips: {}, timer: null,
+  goals: s.goals.map((g) => ({ ...g, current: 0 })),
+});
+
+function TodayView() {
+  const { state, today, date, setDate, go } = usePlannerContext();
+  const { day, change } = useDay();
+  const score = dayScore(state, date);
+  const hour = new Date().getHours();
+  const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
+  const year = Number(date.slice(0, 4));
+  const dayOfYear = diffDays(`${YEAR}-01-01`, date) + 1;
+  const name = state.name.trim();
 
   return (
-    <Card icon={Moon} title="Sono" aside={`Média ${formatHours(average)}`}>
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
-        <Field label={`Dormir (${current.day})`}>
-          <input
-            type="time"
-            value={current.bed}
-            onChange={updateTime("bed")}
-            className={inputClass}
-          />
-        </Field>
-        <Field label={`Acordar (${current.day})`}>
-          <input
-            type="time"
-            value={current.wake}
-            onChange={updateTime("wake")}
-            className={inputClass}
-          />
-        </Field>
-      </div>
+    <>
+      <SampleNotice />
+      <Grid className="lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-zinc-400 first-letter:uppercase">{format(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+            <div className="-my-2 flex items-center">
+              <IconButton icon={ChevronLeft} label="Dia anterior" onClick={() => setDate(addDays(date, -1))} />
+              {date !== today && <Button onClick={() => setDate(today)}>Hoje</Button>}
+              <IconButton icon={ChevronRight} label="Próximo dia" disabled={date >= today} className="disabled:opacity-30" onClick={() => setDate(addDays(date, 1))} />
+            </div>
+          </div>
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
+              {date === today ? `${greeting}${name ? `, ${name}` : ""}.` : "Editando um dia passado."}
+            </h1>
+            <p className="mt-2 text-zinc-400">{score.done} de {score.total} hábitos cumpridos.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+            <Stat value={`${score.done}/${score.total}`} label="do dia" />
+            {year < YEAR ? <Stat value={diffDays(date, `${YEAR}-01-01`)} label={`dias para ${YEAR}`} />
+              : year > YEAR ? <Stat value="365/365" label={`${YEAR} completo`} />
+              : <Stat value={`${dayOfYear}/365`} label="dia do ano" />}
+            <Stat value={number(moneyOf(state, date.slice(0, 7)).income / 1000, 1) + " mil"} label="faturados no mês, duas empresas" />
+            {state.cards.sober ? <Stat value={soberStreak(state, date)} label="dias sem álcool" />
+              : <Stat value={state.goals.length} label="metas ativas" />}
+          </div>
+          <div className="mt-auto">
+            <div className="mb-2 flex justify-between text-sm text-zinc-400"><span>{YEAR}</span><span>{Math.round(percentOf(dayOfYear, 365))}% do ano</span></div>
+            <Bar percent={percentOf(dayOfYear, 365)} label={`Progresso de ${YEAR}`} color="var(--hi)" thin />
+          </div>
+        </Card>
 
-      <div className="mt-auto">
-        <div className="relative">
-          <div className="grid h-36 grid-cols-7 gap-2 sm:gap-3">
-            {value.map((day, i) => (
-              <button
-                key={day.day}
-                type="button"
-                onClick={() => setSelected(i)}
-                aria-pressed={i === selected}
-                aria-label={`${day.day}: ${formatHours(hours[i])}. Editar horários`}
-                title={`${day.day}: ${formatHours(hours[i])}`}
-                className={`flex h-full cursor-pointer items-end rounded-lg transition-colors hover:bg-white/5 ${
-                  i === selected ? "bg-white/5" : ""
-                } ${focusRing}`}
-              >
-                <motion.span
-                  className={`block w-full rounded-lg transition-colors ${
-                    hours[i] >= SLEEP_GOAL_HOURS ? "bg-[#22c55e]" : "bg-[#22c55e]/35"
-                  }`}
-                  initial={{ height: 0 }}
-                  animate={{ height: `${(hours[i] / scale) * 100}%` }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
-                />
+        <Card icon={Crosshair} title="Foco do dia" className="lg:col-span-2"
+          ask={{ title: "Foco do dia", tip: "focus", question: "Com a minha agenda e as minhas metas, qual deve ser o foco de hoje?" }}>
+          <textarea rows={2} aria-label="Foco do dia" placeholder="A única coisa que não pode faltar" value={day.focus}
+            onChange={(e) => change({ focus: e.target.value })} className={`${inputClass} resize-none text-lg leading-snug font-semibold`} />
+          {day.focus && <CheckBox checked={day.focusDone} onChange={() => change({ focusDone: !day.focusDone })}>Feito</CheckBox>}
+          <TaskList key={date} date={date} />
+          {state.tips.focus && <Tip id="focus" />}
+        </Card>
+      </Grid>
+
+      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Suas áreas</h2>
+      <Grid className="grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
+        {AREAS.map((area) => {
+          const count = state.goals.filter((g) => g.area === area.id).length;
+          return (
+            <motion.button key={area.id} type="button" variants={cardMotion} whileHover={{ y: -3 }} onClick={() => go("metas", area.id)}
+              className={`flex cursor-pointer flex-col items-start gap-3 rounded-2xl border border-white/5 bg-[var(--card)] p-4 text-left transition-colors hover:border-white/15 sm:flex-row sm:items-center ${ring}`}>
+              <Ring percent={areaPercent(state, area.id, today)} color={area.color} />
+              <span className="min-w-0"><span className="block font-semibold text-zinc-50">{area.label}</span><span className="text-sm text-zinc-400">{plural(count, "meta", "metas")}</span></span>
+            </motion.button>
+          );
+        })}
+      </Grid>
+
+      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Suas empresas</h2>
+      <Grid className="md:grid-cols-2">{COMPANIES.map((c) => <CompanyCard key={c.id} company={c} />)}</Grid>
+
+      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Seu dia</h2>
+      <Grid className="md:grid-cols-2 xl:grid-cols-3 md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*:last-child:nth-child(3n+1)]:col-span-3">
+        {activeHabits(state).map((h) => <HabitCard key={h.id} habit={h} />)}
+      </Grid>
+      <p className="mt-6 text-sm text-zinc-400">
+        Quer ligar ou desligar um card?{" "}
+        <button type="button" onClick={() => go("ajustes")} className={`cursor-pointer rounded font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abra “Do seu jeito”</button>.
+      </p>
+    </>
+  );
+}
+
+/* ========================================================================== */
+/* 8. Metas e painel de cada área                                             */
+/* ========================================================================== */
+
+function GoalRow({ goal }) {
+  const { state, update, today } = usePlannerContext();
+  const [open, setOpen] = useState(false);
+  const change = (patch) => update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === goal.id ? { ...g, ...patch } : g)) }));
+  const value = goalValue(state, goal, today);
+  const percent = goalPercent(state, goal, today);
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`w-full cursor-pointer rounded-lg py-2 text-left ${ring}`}>
+        <span className="flex items-start justify-between gap-3">
+          <span className="flex min-w-0 items-start gap-2 font-medium text-zinc-100">
+            <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-zinc-400 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
+            <span className="min-w-0 break-words">{goal.title || "Meta sem nome"}</span>
+          </span>
+          <span className="text-sm text-zinc-400 tabular-nums">{Math.round(percent)}%</span>
+        </span>
+      </button>
+      <Bar percent={percent} label={goal.title} color={areaOf(goal.area).color} thin />
+      <p className="mt-1.5 text-sm text-zinc-400 tabular-nums">{number(value, 1)} de {number(goal.target, 1)} {goal.unit}, {goalPace(state, goal, today)}</p>
+      {open && (
+        <div className="mt-3 grid gap-3 rounded-xl bg-white/5 p-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Field label="Meta"><input value={goal.title} onChange={(e) => change({ title: e.target.value })} className={inputClass} /></Field></div>
+          <Field label="Como atualiza">
+            <select value={goal.auto} onChange={(e) => change({ auto: e.target.value })} className={inputClass}>
+              <option value="">Eu atualizo</option>
+              {Object.entries(AUTO_SOURCES).map(([id, source]) => <option key={id} value={id}>{source.label}</option>)}
+            </select>
+          </Field>
+          {!goal.auto && <Field label="Onde estou"><NumberInput value={goal.current} onChange={(current) => change({ current })} /></Field>}
+          <Field label="Onde quero chegar"><NumberInput value={goal.target} onChange={(target) => change({ target })} /></Field>
+          <Field label="Unidade"><input value={goal.unit} onChange={(e) => change({ unit: e.target.value })} className={inputClass} /></Field>
+          <ConfirmButton confirm="Excluir mesmo?" onConfirm={() => update((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== goal.id) }))}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir meta
+          </ConfirmButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GoalForm({ area }) {
+  const { update } = usePlannerContext();
+  const [draft, setDraft] = useState(null);
+  if (!draft) {
+    return <Button onClick={() => setDraft({ title: "", target: "", unit: "" })}><Plus className="h-4 w-4" aria-hidden="true" /> Nova meta</Button>;
+  }
+  const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
+  const submit = (e) => {
+    e.preventDefault();
+    if (!draft.title.trim() || !(Number(draft.target) > 0)) return;
+    update((s) => ({ ...s, goals: [...s.goals, { id: newId(), area, title: draft.title.trim(), current: 0, target: Number(draft.target), unit: draft.unit.trim(), auto: "" }] }));
+    setDraft(null);
+  };
+  return (
+    <form onSubmit={submit} className="grid gap-3 rounded-xl bg-white/5 p-4 sm:grid-cols-2">
+      <div className="sm:col-span-2"><Field label="Meta"><input autoFocus required value={draft.title} onChange={set("title")} placeholder="Ler 12 livros" className={inputClass} /></Field></div>
+      <Field label="Quanto"><input required type="number" min="0.01" step="any" inputMode="decimal" value={draft.target} onChange={set("target")} placeholder="12" className={inputClass} /></Field>
+      <Field label="Unidade"><input value={draft.unit} onChange={set("unit")} placeholder="livros" className={inputClass} /></Field>
+      <Button kind="main" type="submit">Salvar meta</Button>
+      <Button onClick={() => setDraft(null)}>Cancelar</Button>
+    </form>
+  );
+}
+
+const areaTopic = (area) => ({
+  title: `Área ${area.label}`, tip: `area-${area.id}`, tasks: true,
+  question: `Olhe só para a área ${area.label}. Qual é o próximo passo para avançar nessas metas?`,
+});
+
+function AreaCard({ area }) {
+  const { state, today, go } = usePlannerContext();
+  const goals = state.goals.filter((g) => g.area === area.id);
+  const tip = state.tips[`area-${area.id}`];
+  return (
+    <Card>
+      <header className="flex items-center gap-4">
+        <Ring percent={areaPercent(state, area.id, today)} color={area.color} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-zinc-50">{area.label}</h2>
+          <button type="button" onClick={() => go("metas", area.id)} className={`cursor-pointer rounded text-sm font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abrir painel</button>
+        </div>
+        <AskButton topic={areaTopic(area)} />
+      </header>
+      {goals.map((g) => <GoalRow key={g.id} goal={g} />)}
+      {!goals.length && <p className="text-sm text-zinc-400">Nenhuma meta nesta área ainda.</p>}
+      {tip && <Tip id={`area-${area.id}`} />}
+      <GoalForm area={area.id} />
+    </Card>
+  );
+}
+
+function AreaPanel({ area }) {
+  const { state, today, go } = usePlannerContext();
+  const goals = state.goals.filter((g) => g.area === area.id);
+  const habits = activeHabits(state).filter((h) => h.area === area.id);
+  const week = weekOf(today);
+  const tasks = state.tasks.filter((t) => t.area === area.id && !t.done && t.date >= today).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1)).slice(0, 6);
+  const month = moneyOf(state, today.slice(0, 7));
+  const company = COMPANIES.find((c) => c.id === area.id);
+  const percent = areaPercent(state, area.id, today);
+
+  return (
+    <Grid className="lg:grid-cols-5">
+      <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-3">
+        <Card icon={Target} title="Metas da área" subtitle={goals.length ? `${percent}% do caminho, na média` : "Comece com uma meta que dê para medir"}>
+          {goals.map((g) => <GoalRow key={g.id} goal={g} />)}
+          <GoalForm area={area.id} />
+        </Card>
+        <Card icon={CalendarDays} title="Próximos passos" ask={areaTopic(area)}>
+          {tasks.map((t) => (
+            <div key={t.id} className="flex gap-4">
+              <span className="w-20 shrink-0 text-sm text-zinc-400 tabular-nums">{t.date === today ? "hoje" : `${weekdayShort(t.date)} ${Number(t.date.slice(8))}`} {t.time}</span>
+              <span className="min-w-0 break-words text-zinc-100">{t.title}</span>
+            </div>
+          ))}
+          {!tasks.length && <p className="text-sm text-zinc-400">Nenhuma tarefa futura nesta área.</p>}
+          {state.tips[`area-${area.id}`] && <Tip id={`area-${area.id}`} />}
+          <Button onClick={() => go("semana")}>Abrir a semana</Button>
+        </Card>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-2">
+        {company && <CompanyCard company={company} />}
+        {company && <IncomeCard company={company} month={today.slice(0, 7)} />}
+        {area.id === "dinheiro" && (
+          <>
+            <SavingCard />
+            <Card icon={Wallet} title="Gastos pessoais do mês" aside={<Button onClick={() => go("dinheiro")}>Abrir</Button>}>
+              <Big value={money(month.spent)} />
+              <SpendMeter spent={month.spent} limit={state.targets.spend} />
+            </Card>
+          </>
+        )}
+        {habits.length > 0 && (
+          <Card icon={area.icon} title="Hábitos que puxam esta área" subtitle="Dias cumpridos nesta semana">
+            {habits.map((h) => {
+              const done = week.map((k) => h.done(dayOf(state, k), state.targets));
+              return (
+                <div key={h.id} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 text-zinc-100">{h.label}</span>
+                  <span className="flex gap-1" aria-hidden="true">{done.map((ok, i) => <span key={week[i]} className="h-5 w-3.5 rounded" style={{ backgroundColor: ok ? area.color : "rgba(255,255,255,.1)" }} />)}</span>
+                  <span className="w-8 text-right text-sm text-zinc-400 tabular-nums">{done.filter(Boolean).length}/7</span>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+      </div>
+    </Grid>
+  );
+}
+
+function GoalsView() {
+  const { state, today, area, go } = usePlannerContext();
+  const selected = AREAS.find((a) => a.id === area);
+  const active = AREAS.filter((a) => state.goals.some((g) => g.area === a.id));
+  const average = active.length ? Math.round(sum(active.map((a) => areaPercent(state, a.id, today))) / active.length) : 0;
+  return (
+    <>
+      <PageTitle title={selected ? selected.label : `Minhas metas de ${YEAR}`}
+        subtitle={selected ? "Metas, hábitos e próximos passos em um lugar só" : `${plural(state.goals.length, "meta", "metas")} em ${plural(active.length, "área", "áreas")}, ${average}% do caminho feito`} />
+      <div className="mb-6 flex flex-wrap gap-2">
+        {[{ id: null, label: "Todas" }, ...AREAS].map((a) => (
+          <button key={a.label} type="button" aria-pressed={area === a.id} onClick={() => go("metas", a.id)}
+            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors ${area === a.id ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
+            {a.color && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: a.color }} />}{a.label}
+          </button>
+        ))}
+      </div>
+      {selected ? <AreaPanel key={selected.id} area={selected} /> : (
+        <Grid className="items-start lg:grid-cols-2 2xl:grid-cols-3">{AREAS.map((a) => <AreaCard key={a.id} area={a} />)}</Grid>
+      )}
+    </>
+  );
+}
+
+/* ========================================================================== */
+/* 9. Semana e mês                                                            */
+/* ========================================================================== */
+
+function WeekView() {
+  const { state, today, setDate, go } = usePlannerContext();
+  const [anchor, setAnchor] = useState(today);
+  const week = weekOf(anchor);
+  const tasks = state.tasks.filter((t) => t.date >= week[0] && t.date <= week[6]);
+  const label = `${format(week[0], { day: "numeric", month: "short" })} a ${format(week[6], { day: "numeric", month: "short" })}`.replaceAll(".", "");
+  return (
+    <>
+      <PageTitle title="Semana" subtitle={`${tasks.filter((t) => t.done).length} de ${plural(tasks.length, "tarefa feita", "tarefas feitas")}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Stepper label={label} onPrevious={() => setAnchor(addDays(anchor, -7))} onNext={() => setAnchor(addDays(anchor, 7))} />
+          <AskButton topic={{ title: "Semana", tip: "week", tasks: true, question: "Monte o que falta na minha semana com base nas minhas metas e na agenda." }} />
+        </div>
+      </PageTitle>
+      {state.tips.week && <div className="mb-5"><Tip id="week" /></div>}
+      <Grid className="items-start sm:grid-cols-2 xl:grid-cols-4">
+        {week.map((key) => {
+          const score = dayScore(state, key);
+          return (
+            <motion.section key={key} variants={cardMotion}
+              className={`min-w-0 rounded-2xl border bg-[var(--card)] p-4 ${key === today ? "border-[var(--hi)]" : "border-white/5"}`}>
+              <button type="button" disabled={key > today} onClick={() => { setDate(key); go("hoje"); }}
+                className={`mb-3 w-full rounded-lg text-left enabled:cursor-pointer ${ring}`} aria-label={`Abrir ${format(key, { weekday: "long", day: "numeric", month: "long" })}`}>
+                <span className="flex items-baseline justify-between">
+                  <span className="text-sm text-zinc-400 first-letter:uppercase">{key === today ? "hoje" : weekdayShort(key)}</span>
+                  <span className="text-2xl font-semibold text-zinc-50 tabular-nums">{Number(key.slice(8))}</span>
+                </span>
+                <span className="mt-2 flex gap-1" aria-hidden="true">
+                  {activeHabits(state).map((h) => (
+                    <span key={h.id} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : "rgba(255,255,255,.1)" }} />
+                  ))}
+                </span>
+                <span className="mt-1.5 block text-xs text-zinc-400">{key > today ? "ainda não chegou" : `${score.done} de ${score.total} hábitos`}</span>
+              </button>
+              <TaskList date={key} compact />
+            </motion.section>
+          );
+        })}
+      </Grid>
+    </>
+  );
+}
+
+function MonthView() {
+  const { state, today, setDate, go } = usePlannerContext();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const all = monthDays(month);
+  const stats = monthStats(state, month, today);
+  const offset = (toDate(all[0]).getDay() + 6) % 7;
+  const open = (key) => { setDate(key); go("hoje"); };
+  return (
+    <>
+      <PageTitle title="Consistência" subtitle="Cada quadrado aceso é um dia cumprido">
+        <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
+      </PageTitle>
+      <Grid className="xl:grid-cols-5">
+        <Card className="xl:col-span-3" icon={Grid3x3} title="Hábito por hábito"
+          ask={{ title: "Consistência do mês", tip: "month", question: "Que padrão você vê nos meus hábitos e qual ajuste traria mais resultado?" }}>
+          <div className="grid grid-cols-2 gap-5">
+            <Stat value={`${stats.average}%`} label="consistência média" />
+            <Stat value={`${stats.strong}/${stats.elapsed.length}`} label="dias acima de 80%" />
+          </div>
+          <div className="flex flex-col gap-4">
+            {stats.habits.map((h) => (
+              <div key={h.id}>
+                <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium text-zinc-100">{h.label}</span><span className="text-zinc-400 tabular-nums">{h.percent}%</span></div>
+                <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${all.length}, minmax(0, 1fr))` }} role="img" aria-label={`${h.count} dias cumpridos`}>
+                  {all.map((key) => (
+                    <span key={key} title={`Dia ${Number(key.slice(8))}`} className="h-6 rounded-[3px]"
+                      style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : key > today ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.12)" }} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          {state.tips.month && <Tip id="month" />}
+        </Card>
+        <Card className="xl:col-span-2" icon={CalendarDays} title="O mês inteiro" subtitle="Mais cor, mais hábitos cumpridos. Toque para editar o dia.">
+          <div className="grid grid-cols-7 gap-1.5 text-center">
+            {WEEK_LETTERS.map((letter, i) => <span key={i} className="pb-1 text-xs text-zinc-400">{letter}</span>)}
+            {Array.from({ length: offset }, (_, i) => <span key={`v${i}`} />)}
+            {all.map((key) => {
+              const score = dayScore(state, key);
+              return (
+                <button key={key} type="button" disabled={key > today} onClick={() => open(key)} aria-label={`Dia ${Number(key.slice(8))}: ${score.done} de ${score.total} hábitos`}
+                  className={`relative aspect-square overflow-hidden rounded-lg bg-white/5 text-sm font-medium tabular-nums enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-white/40 disabled:text-zinc-500 ${key === today ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
+                  <span className="absolute inset-0" style={{ backgroundColor: "var(--ok)", opacity: score.percent / 100 }} />
+                  <span className={`relative ${score.percent >= 50 ? "font-semibold text-[#0a0a0a]" : ""}`}>{Number(key.slice(8))}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      </Grid>
+    </>
+  );
+}
+
+/* ========================================================================== */
+/* 10. Dinheiro e revisão                                                     */
+/* ========================================================================== */
+
+function SpendMeter({ spent, limit }) {
+  const over = limit > 0 && spent > limit;
+  return (
+    <div className="flex flex-col gap-2">
+      <Bar percent={percentOf(spent, limit)} label="Gasto em relação ao limite" color={over ? "#ef4444" : "var(--ok)"} />
+      <p role="status" className={`flex items-start gap-2 text-sm ${over ? "text-red-300" : "text-zinc-400"}`}>
+        {over && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+        {limit <= 0 ? "Defina um limite de gastos em “Do seu jeito”."
+          : over ? `Você passou do limite em ${money(spent - limit)}.` : `Saíram ${money(spent)} de ${money(limit)}. Restam ${money(limit - spent)}.`}
+      </p>
+    </div>
+  );
+}
+
+function SavingCard({ className = "" }) {
+  const { state, update, today } = usePlannerContext();
+  const plan = savingPlan(state, today);
+  const [draft, setDraft] = useState("");
+  const save = (value) => update((s) => ({
+    ...s, money: [...s.money, { id: newId(), date: today, type: "save", origin: "pessoal", category: "Reserva", note: "Guardado", amount: value }],
+  }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!(Number(draft) > 0)) return;
+    save(Number(draft));
+    setDraft("");
+  };
+  return (
+    <Card icon={PiggyBank} title={`Guardar ${money(state.targets.save)} em ${YEAR}`} className={className}>
+      <Big value={money(plan.saved)}>{Math.round(percentOf(plan.saved, state.targets.save))}% da meta</Big>
+      <Bar percent={percentOf(plan.saved, state.targets.save)} label="Dinheiro guardado" color={areaOf("dinheiro").color} />
+      <p className="text-zinc-300">
+        {plan.left ? <>Para bater a meta: <strong className="text-zinc-50">{money(plan.perMonth)}</strong> por mês, {plan.months ? `em ${plural(plan.months, "mês", "meses")}` : "ainda faltando"}.</> : "Meta batida."}
+      </p>
+      <form onSubmit={submit} className="flex gap-2">
+        <input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label="Quanto guardou hoje, em reais" placeholder="Quanto guardou?" value={draft} onChange={(e) => setDraft(e.target.value)} className={inputClass} />
+        <Button kind="main" type="submit">Guardar</Button>
+      </form>
+      <div className="flex flex-wrap gap-2">{[100, 250, 500].map((v) => <Button key={v} onClick={() => save(v)}>+ R$ {v}</Button>)}</div>
+    </Card>
+  );
+}
+
+function IncomeCard({ company, month }) {
+  const { state, today } = usePlannerContext();
+  const now = moneyOf(state, month)[company.id];
+  const before = moneyOf(state, addMonths(month, -1))[company.id];
+  const target = state.targets[company.income];
+  const length = monthDays(month).length;
+  const current = month === today.slice(0, 7);
+  const projection = current ? (now.income / Number(today.slice(8))) * length : now.income;
+  const year = sum(state.money.filter((m) => m.type === "in" && m.origin === company.id && m.date.startsWith(month.slice(0, 4))).map((m) => m.amount));
+  return (
+    <Card icon={areaOf(company.id).icon} title={`Faturamento ${company.label}`} subtitle={`Meta do mês: ${money(target)}`}>
+      <Big value={money(now.income)}>{Math.round(percentOf(now.income, target))}% da meta</Big>
+      <Bar percent={percentOf(now.income, target)} label={`Meta de faturamento ${company.label}`} color={areaOf(company.id).color} />
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        {[[current ? "No ritmo atual" : "Fechou em", projection], ["Mês anterior", before.income], ["Resultado do mês", now.income - now.spent], [`Em ${month.slice(0, 4)}`, year]].map(([label, value]) => (
+          <div key={label}><dt className="text-zinc-400">{label}</dt><dd className="font-semibold text-zinc-100 tabular-nums">{money(value)}</dd></div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function MoneyForm({ month }) {
+  const { update, today } = usePlannerContext();
+  const defaultDate = today.startsWith(month) ? today : `${month}-01`;
+  const [draft, setDraft] = useState({ type: "out", origin: "pessoal", amount: "", category: "Casa", note: "", date: defaultDate });
+  const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
+  const setType = (type) => setDraft({ ...draft, type, category: CATEGORIES[type][0], origin: type === "save" ? "pessoal" : draft.origin });
+  const submit = (e) => {
+    e.preventDefault();
+    if (!(Number(draft.amount) > 0) || !isDateKey(draft.date)) return;
+    update((s) => ({ ...s, money: [...s.money, { ...draft, id: newId(), amount: Number(draft.amount), note: draft.note.trim() }] }));
+    setDraft({ ...draft, amount: "", note: "" });
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <div className="grid grid-cols-3 gap-2">
+        {[["out", "Saiu"], ["in", "Entrou"], ["save", "Guardei"]].map(([type, label]) => (
+          <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => setType(type)}
+            className={`min-h-11 cursor-pointer rounded-xl text-sm font-semibold ${draft.type === type ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
+        ))}
+      </div>
+      <Field label="Valor (R$)"><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={draft.amount} onChange={set("amount")} placeholder="0,00" className={inputClass} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="De quem"><select disabled={draft.type === "save"} value={draft.origin} onChange={set("origin")} className={`${inputClass} disabled:opacity-50`}>{ORIGINS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></Field>
+        <Field label="Categoria"><select value={draft.category} onChange={set("category")} className={inputClass}>{CATEGORIES[draft.type].map((c) => <option key={c}>{c}</option>)}</select></Field>
+      </div>
+      <Field label="Descrição (opcional)"><input value={draft.note} onChange={set("note")} className={inputClass} /></Field>
+      <Field label="Data"><input required type="date" value={draft.date} onChange={set("date")} className={inputClass} /></Field>
+      <Button kind="main" type="submit">Lançar</Button>
+    </form>
+  );
+}
+
+function MoneyView() {
+  const { state, update, today } = usePlannerContext();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const m = moneyOf(state, month);
+  const outs = m.entries.filter((e) => e.type === "out");
+  const totalOut = sum(outs.map((e) => e.amount));
+  const categories = Object.entries(outs.reduce((all, e) => ({ ...all, [e.category]: (all[e.category] ?? 0) + e.amount }), {})).sort((a, b) => b[1] - a[1]);
+  const year = month.slice(0, 4);
+  const saved = Array.from({ length: 12 }, (_, i) => `${year}-${pad(i + 1)}`).map((k) => ({ month: k, value: moneyOf(state, k).saved }));
+  const goal = state.targets.save / 12;
+  const scale = Math.max(1, goal, ...saved.map((x) => x.value));
+  const sign = { in: "+", out: "−", save: "" };
+  return (
+    <>
+      <PageTitle title="Dinheiro" subtitle="O que as empresas trazem, o que você gasta e o que fica guardado">
+        <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
+      </PageTitle>
+      <Grid className="md:grid-cols-2 xl:grid-cols-6">
+        <SavingCard className="xl:col-span-3" />
+        <Card icon={BarChart3} title={`Guardado em ${year}, mês a mês`} subtitle={`Linha: ${money(goal)} por mês`} className="xl:col-span-3">
+          <div className="mt-auto">
+            <div className="relative grid h-40 grid-cols-12 items-end gap-1.5">
+              {saved.map((x) => (
+                <motion.div key={x.month} title={`${monthName(x.month)}: ${money(x.value)}`} className="min-h-0.5 rounded-md" initial={{ height: 0 }} animate={{ height: `${(x.value / scale) * 100}%` }}
+                  style={{ backgroundColor: x.value >= goal && x.value > 0 ? "var(--ok)" : "rgba(255,255,255,.22)" }} />
+              ))}
+              {goal > 0 && <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[var(--hi)]" style={{ bottom: `${(goal / scale) * 100}%` }} />}
+            </div>
+            <div className="mt-2 grid grid-cols-12 gap-1.5 text-center text-xs">
+              {saved.map((x) => <span key={x.month} className={x.month === month ? "font-semibold text-[var(--hi)]" : "text-zinc-400"}>{format(`${x.month}-01`, { month: "short" }).slice(0, 3)}<span className="sr-only">: {money(x.value)}</span></span>)}
+            </div>
+          </div>
+        </Card>
+        {COMPANIES.map((c) => <div key={c.id} className="grid min-w-0 xl:col-span-2"><IncomeCard company={c} month={month} /></div>)}
+        <Card icon={Wallet} title="Gastos pessoais" subtitle={`Limite do mês: ${money(state.targets.spend)}`} className="md:col-span-2 xl:col-span-2"><Big value={money(m.spent)} /><SpendMeter spent={m.spent} limit={state.targets.spend} /></Card>
+        <Card icon={Plus} title="Novo lançamento" className="xl:col-span-2"><MoneyForm key={month} month={month} /></Card>
+        <Card icon={BarChart3} title="Para onde foi" subtitle="Empresas e pessoal" className="xl:col-span-2" ask={{ title: "Dinheiro", tip: "money", question: "Onde posso cortar gastos este mês sem travar as empresas?" }}>
+          {categories.map(([name, value]) => (
+            <div key={name}>
+              <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="text-zinc-100">{name}</span><span className="text-zinc-400 tabular-nums">{money(value)}</span></div>
+              <Bar percent={percentOf(value, totalOut)} label={name} color="var(--hi)" thin />
+            </div>
+          ))}
+          {!categories.length && <p className="text-sm text-zinc-400">Nenhum gasto lançado neste mês.</p>}
+          {state.tips.money && <Tip id="money" />}
+        </Card>
+        <Card icon={FileText} title="Lançamentos" subtitle={`${number(m.entries.length)} no mês`} className="md:col-span-2 xl:col-span-2">
+          <div className="-mr-2 max-h-[26rem] overflow-y-auto">
+            {[...m.entries].sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => (
+              <div key={e.id} className="flex items-center gap-3 py-1">
+                <span className="w-6 shrink-0 text-sm text-zinc-400 tabular-nums">{e.date.slice(8)}</span>
+                <span className="min-w-0 flex-1"><span className="block break-words text-zinc-100">{e.note || e.category}</span><span className="text-sm text-zinc-400">{ORIGINS.find(([id]) => id === e.origin)[1]}, {e.category}</span></span>
+                <span className={`text-sm tabular-nums ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
+                <IconButton icon={Trash2} label={`Excluir ${e.note || e.category}`} onClick={() => update((s) => ({ ...s, money: s.money.filter((x) => x.id !== e.id) }))} />
+              </div>
+            ))}
+            {!m.entries.length && <p className="text-sm text-zinc-400">Nenhum lançamento neste mês.</p>}
+          </div>
+        </Card>
+      </Grid>
+    </>
+  );
+}
+
+function ReviewView() {
+  const { state, update, today } = usePlannerContext();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const stats = monthStats(state, month, today);
+  const ranked = [...stats.habits].sort((a, b) => b.percent - a.percent);
+  const tasks = state.tasks.filter((t) => t.date.startsWith(month));
+  const m = moneyOf(state, month);
+  const blank = { good: "", stuck: "", next: "", score: 0 };
+  const review = { ...blank, ...state.reviews[month] };
+  const patch = (change) => update((s) => ({ ...s, reviews: { ...s.reviews, [month]: { ...blank, ...s.reviews[month], ...change } } }));
+  const scored = Object.entries(state.reviews).filter(([, r]) => r.score > 0).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12);
+  const hasData = stats.elapsed.some((k) => state.days[k]);
+  return (
+    <>
+      <PageTitle title="Revisão do mês" subtitle="Três perguntas e uma nota. Salva sozinho.">
+        <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
+      </PageTitle>
+      <Grid className="lg:grid-cols-5">
+        <Card className="lg:col-span-2" icon={BarChart3} title="O que os números dizem">
+          <div className="grid grid-cols-2 gap-6">
+            <Stat value={`${stats.average}%`} label="consistência média" />
+            <Stat value={`${tasks.filter((t) => t.done).length}/${tasks.length}`} label="tarefas feitas" />
+            <Stat value={money(m.robotizz.income + m.dejavite.income)} label="faturados pelas empresas" />
+            <Stat value={money(m.saved)} label="guardados" />
+          </div>
+          {scored.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {scored.map(([k, x]) => (
+                <button key={k} type="button" onClick={() => setMonth(k)} aria-pressed={k === month} className={`min-h-11 cursor-pointer rounded-xl px-3 text-sm ${k === month ? "bg-zinc-100 font-semibold text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
+                  {format(`${k}-01`, { month: "short" }).replace(".", "")}: nota {x.score}
+                </button>
+              ))}
+            </div>
+          )}
+          {hasData && ranked.length > 1 && (
+            <div className="flex flex-col gap-2 text-zinc-300">
+              <p>Mais forte: <strong className="text-zinc-50">{ranked[0].label}</strong>, {ranked[0].percent}% dos dias.</p>
+              <p>Pede atenção: <strong className="text-zinc-50">{ranked.at(-1).label}</strong>, {ranked.at(-1).percent}% dos dias.</p>
+            </div>
+          )}
+        </Card>
+        <Card className="lg:col-span-3" icon={FileText} title="Sua revisão" ask={{ title: "Revisão do mês", tip: `review-${month}`, question: `Faça a revisão de ${monthName(month)}: o que funcionou, o que travou e a única mudança para o próximo mês.` }}>
+          {[["good", "O que funcionou"], ["stuck", "O que travou"], ["next", "Uma coisa para repetir ou mudar"]].map(([field, label]) => (
+            <Field key={field} label={label}><textarea rows={3} value={review[field]} onChange={(e) => patch({ [field]: e.target.value })} className={`${inputClass} resize-y leading-relaxed`} /></Field>
+          ))}
+          <div>
+            <p className="mb-2 text-sm text-zinc-400">Minha nota para o mês</p>
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                <button key={n} type="button" aria-pressed={review.score === n} aria-label={`Nota ${n}`} onClick={() => patch({ score: review.score === n ? 0 : n })}
+                  className={`h-11 cursor-pointer rounded-xl text-sm font-semibold tabular-nums transition-colors ${review.score === n ? "bg-[var(--ok)] text-[#0a0a0a]" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{n}</button>
+              ))}
+            </div>
+          </div>
+          {state.tips[`review-${month}`] && <Tip id={`review-${month}`} />}
+        </Card>
+      </Grid>
+    </>
+  );
+}
+
+/* ========================================================================== */
+/* 11. Do seu jeito                                                           */
+/* ========================================================================== */
+
+function SettingsView() {
+  const { state, update } = usePlannerContext();
+  const [message, setMessage] = useState("");
+  const [backup, setBackup] = useState(null);
+  const fileInput = useRef(null);
+  const setTarget = (key) => (value) => update((s) => ({ ...s, targets: { ...s.targets, [key]: value } }));
+  const replace = (next, note) => {
+    setBackup(state);
+    setMessage(note);
+    update(next);
+  };
+  const exportJson = async () => {
+    try {
+      await saveFile("planner-2027.json", JSON.stringify(state, null, 2));
+    } catch (error) {
+      if (error?.code !== "declined") setMessage("Não foi possível baixar o arquivo aqui. Tente pelo navegador do computador.");
+    }
+  };
+  const importJson = async (event) => {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!isObject(data) || !isObject(data.days) || !isObject(data.targets)) throw new Error("formato");
+      const next = normalize(data);
+      replace(() => next, "Planner importado.");
+    } catch {
+      setMessage("Esse arquivo não é uma exportação deste planner. Nada foi alterado.");
+    }
+  };
+  const targets = [
+    ["sleep", "Sono (horas por noite)"], ["water", "Água (ml por dia)"], ["workout", "Treinos por semana"], ["protein", "Proteína (g por dia)"],
+    ["deep", "Foco profundo (min por dia)"], ["reading", "Leitura (páginas por dia)"], ["posts", "Robotizz: peças por semana"], ["leads", "Robotizz: leads por semana"],
+    ["visits", "Dejavite: visitas por semana"], ["quotes", "Dejavite: orçamentos por semana"], ["incomeRobotizz", "Robotizz: faturamento por mês (R$)"], ["incomeDejavite", "Dejavite: faturamento por mês (R$)"],
+    ["save", "Guardar no ano (R$)"], ["spend", "Gastos pessoais por mês (R$)"],
+  ];
+  return (
+    <>
+      <PageTitle title="Do seu jeito" subtitle="Ligue só o que você vai usar de verdade" />
+      <Grid className="lg:grid-cols-2">
+        <Card title="Você">
+          <Field label="Como quer ser chamado"><input value={state.name} onChange={(e) => update((s) => ({ ...s, name: e.target.value }))} placeholder="Seu nome" className={inputClass} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            {Object.entries(THEMES).map(([id, theme]) => (
+              <button key={id} type="button" aria-pressed={state.theme === id} onClick={() => update((s) => ({ ...s, theme: id }))}
+                className={`cursor-pointer rounded-xl border p-4 text-left text-sm font-medium text-zinc-100 ${state.theme === id ? "border-[var(--hi)]" : "border-white/10 hover:border-white/25"} ${ring}`} style={{ backgroundColor: theme.bg }}>
+                <span className="mb-3 flex gap-2" aria-hidden="true">{[theme.card, theme.ok, theme.hi].map((c) => <span key={c} className="h-6 w-6 rounded-full border border-white/10" style={{ backgroundColor: c }} />)}</span>
+                {theme.label}
               </button>
             ))}
           </div>
-          <div
-            className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[#a855f7]"
-            style={{ bottom: `${(SLEEP_GOAL_HOURS / scale) * 100}%` }}
-          />
-        </div>
-
-        <div className="mt-3 grid grid-cols-7 gap-2 text-center text-xs sm:gap-3">
-          {value.map((day, i) => (
-            <div key={day.day} aria-hidden="true">
-              <div
-                className={
-                  i === selected ? "font-semibold text-[#c084fc]" : "text-zinc-400"
-                }
-              >
-                {day.day}
-              </div>
-              <div className="mt-1 text-zinc-400 tabular-nums">
-                {formatHours(hours[i])}
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-sm text-zinc-400">
-          Linha roxa: meta de {SLEEP_GOAL_HOURS}h. Toque em um dia para editar.
-        </p>
-      </div>
-    </Card>
-  );
-}
-
-function WorkoutCard({ value, onChange }) {
-  const done = value.filter((item) => item.done).length;
-
-  const toggle = (id) =>
-    onChange((items) =>
-      items.map((item) => (item.id === id ? { ...item, done: !item.done } : item))
-    );
-
-  return (
-    <Card icon={Dumbbell} title="Treino" aside={`${done}/${value.length} na semana`}>
-      <ProgressBar
-        percent={(done / value.length) * 100}
-        label="Progresso semanal de treino"
-      />
-      <ul className="-mx-3 flex flex-col gap-1">
-        {value.map((item) => (
-          <li key={item.id}>
-            <label className="flex cursor-pointer items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-white/5">
-              <input
-                type="checkbox"
-                checked={item.done}
-                onChange={() => toggle(item.id)}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden="true"
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#a855f7] ${
-                  item.done
-                    ? "border-[#22c55e] bg-[#22c55e] text-[#0a0a0a]"
-                    : "border-white/25 text-transparent"
-                }`}
-              >
-                <Check className="h-4 w-4" strokeWidth={3} />
-              </span>
-              <span className="w-8 shrink-0 text-sm text-zinc-400">{item.day}</span>
-              <span
-                className={`transition-colors ${
-                  item.done ? "text-zinc-400 line-through" : "text-zinc-100"
-                }`}
-              >
-                {item.label}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function FinanceCard({ value, onChange }) {
-  // Os campos podem ficar vazios ("") durante a digitação.
-  const goal = Number(value.goal);
-  const spent = Number(value.spent);
-  const remaining = goal - spent;
-  const isOver = goal > 0 && spent > goal;
-  const percent = goal > 0 ? (spent / goal) * 100 : 0;
-
-  const updateAmount = (field) => (event) => {
-    const { value: raw } = event.target;
-    const amount = raw === "" ? "" : Math.max(0, Number(raw));
-    onChange((finance) => ({ ...finance, [field]: amount }));
-  };
-
-  return (
-    <Card
-      icon={Wallet}
-      title="Finanças"
-      aside={goal > 0 ? `${Math.round(percent)}% da meta` : "Defina uma meta"}
-    >
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Meta de gasto (R$)">
-          <input
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            placeholder="0"
-            value={value.goal}
-            onChange={updateAmount("goal")}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Gasto atual (R$)">
-          <input
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            placeholder="0"
-            value={value.spent}
-            onChange={updateAmount("spent")}
-            className={inputClass}
-          />
-        </Field>
-      </div>
-
-      <ProgressBar percent={percent} label="Gasto em relação à meta" danger={isOver} />
-
-      <div role="status">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={isOver ? "over" : "ok"}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-          >
-            {isOver ? (
-              <p className="flex items-start gap-3 rounded-xl bg-red-500/10 p-4 text-red-300">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>Você passou da meta em {formatCurrency(-remaining)}.</span>
-              </p>
-            ) : (
-              <p className="text-zinc-400">
-                <span className="block text-3xl font-semibold text-zinc-50 tabular-nums">
-                  {formatCurrency(Math.max(0, remaining))}
+        </Card>
+        <Card title="Cards do dia" subtitle="Desligar um card não apaga os registros dele">
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            {HABITS.map((h) => (
+              <label key={h.id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3">
+                <span className="flex items-center gap-3 text-zinc-100"><h.icon className="h-5 w-5 text-zinc-400" aria-hidden="true" />{h.label}</span>
+                <input type="checkbox" role="switch" className="peer sr-only" checked={state.cards[h.id]} onChange={() => update((s) => ({ ...s, cards: { ...s.cards, [h.id]: !s.cards[h.id] } }))} />
+                <span aria-hidden="true" className={`flex h-7 w-12 rounded-full p-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${state.cards[h.id] ? "justify-end bg-[var(--ok)]" : "bg-white/15"}`}>
+                  <motion.span layout className="h-5 w-5 rounded-full bg-white" />
                 </span>
-                ainda disponíveis
-              </p>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </Card>
+              </label>
+            ))}
+          </div>
+        </Card>
+        <Card title="Alvos" subtitle="Valem para todos os dias, inclusive os passados">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {targets.map(([key, label]) => <Field key={key} label={label}><NumberInput value={state.targets[key]} onChange={setTarget(key)} /></Field>)}
+          </div>
+        </Card>
+        <Card title="Seus dados" subtitle="Exporte de vez em quando para ter uma cópia sua">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button kind="main" onClick={exportJson}><Download className="h-4 w-4" aria-hidden="true" /> Exportar JSON</Button>
+            <Button onClick={() => fileInput.current.click()}><Upload className="h-4 w-4" aria-hidden="true" /> Importar JSON</Button>
+            <ConfirmButton confirm="Apagar os registros?" onConfirm={() => replace(startFresh, "Registros apagados. As metas continuam.")}>Zerar registros</ConfirmButton>
+            <ConfirmButton confirm="Trocar pelo exemplo?" onConfirm={() => { const next = sampleState(); replace((s) => ({ ...next, name: s.name, theme: s.theme }), "Exemplo restaurado."); }}>Restaurar exemplo</ConfirmButton>
+          </div>
+          <input ref={fileInput} type="file" accept=".json,application/json" onChange={importJson} className="hidden" aria-label="Arquivo do planner" />
+          <div role="status" className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-zinc-300">
+            {message}
+            {backup && <Button onClick={() => { update(() => backup); setBackup(null); setMessage("Desfeito."); }}><Undo2 className="h-4 w-4" aria-hidden="true" /> Desfazer</Button>}
+          </div>
+        </Card>
+      </Grid>
+    </>
   );
 }
 
-function ConsistencyCard({ value, onChange }) {
-  const streak = getStreak(value);
-  const total = value.filter(Boolean).length;
+/* ========================================================================== */
+/* 12. Pedir ao Claude                                                        */
+/* ========================================================================== */
 
-  const toggle = (index) =>
-    onChange((days) => days.map((done, i) => (i === index ? !done : done)));
+const CLAUDE_RULES = "Você ajuda uma pessoa a usar o planner pessoal dela. Responda em português do Brasil, em texto simples, sem markdown. Baseie-se apenas nos dados abaixo; se faltarem dados, diga isso. Não invente números. Não dê orientação médica.";
 
-  return (
-    <Card
-      icon={Flame}
-      title="Consistência"
-      aside={`${total}/${TOTAL_DAYS} dias concluídos`}
-    >
-      <p className="flex items-baseline gap-3" aria-live="polite">
-        <motion.span
-          key={streak}
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-5xl font-semibold text-[#a855f7] tabular-nums"
-        >
-          {streak}
-        </motion.span>
-        <span className="text-zinc-400">
-          {streak === 1 ? "dia de streak" : "dias de streak"}
-        </span>
-      </p>
+const claudeError = (code) => ({
+  rate_limited: "Muitos pedidos por agora, ou seu limite de uso foi atingido. Tente mais tarde.",
+  not_granted: "O uso do Claude não foi autorizado nesta página. Você pode copiar a pergunta.",
+  sampling_disabled: "O Claude não está disponível nesta conta. Você pode copiar a pergunta.",
+  session_expired: "Sua sessão expirou. Entre de novo no Claude e tente outra vez.",
+  refused: "O Claude não respondeu a esse pedido. Tente perguntar de outro jeito.",
+  invalid_json: "As sugestões vieram incompletas. Tente de novo.",
+}[code] ?? "O Claude não respondeu. Tente de novo.");
 
-      <div className="grid grid-cols-7 gap-2 sm:gap-3">
-        {value.map((done, i) => (
-          <motion.button
-            key={i}
-            type="button"
-            onClick={() => toggle(i)}
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.92 }}
-            aria-pressed={done}
-            aria-label={`Dia ${i + 1}`}
-            className={`h-11 cursor-pointer rounded-xl text-sm font-medium tabular-nums transition-colors sm:h-12 ${
-              done
-                ? "bg-[#22c55e] text-[#0a0a0a]"
-                : "bg-white/5 text-zinc-400 hover:bg-white/10"
-            } ${focusRing}`}
-          >
-            {i + 1}
-          </motion.button>
-        ))}
-      </div>
-    </Card>
-  );
-}
+function AskDialog({ topic, onClose, sample }) {
+  const { state, update, today } = usePlannerContext();
+  const dialog = useRef(null);
+  const controller = useRef(null);
+  const titleId = useId();
+  const [question, setQuestion] = useState(topic.question);
+  const [answer, setAnswer] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [status, setStatus] = useState("idle");
+  const [note, setNote] = useState("");
+  const [manual, setManual] = useState("");
+  const busy = status === "busy";
 
-function GoalsCard({ value, onChange }) {
-  const id = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element.open) element.showModal();
+    return () => controller.current?.abort();
+  }, []);
 
-  const updateGoal = (index) => (event) => {
-    const text = event.target.value;
-    onChange((goals) => goals.map((goal, i) => (i === index ? text : goal)));
+  const prompt = (format) => `${CLAUDE_RULES}\n\n${format}\n\nPedido: ${question}\n\nDADOS DO PLANNER\n${buildContext(state, today)}`;
+
+  const run = async (action) => {
+    controller.current = new AbortController();
+    setStatus("busy");
+    setNote("");
+    setAnswer("");
+    setSuggestions([]);
+    try {
+      await action(controller.current.signal);
+    } catch (error) {
+      setAnswer(error?.code === "invalid_json" ? "" : error?.text ?? "");
+      if (error?.code !== "cancelled") setNote(claudeError(error?.code));
+    } finally {
+      setStatus("idle");
+    }
+  };
+
+  const askText = () => run(async (signal) => {
+    const result = await sample(prompt("Responda em no máximo 3 frases curtas, com uma ação concreta."), { signal, onText: (part) => setAnswer(part.text) });
+    setAnswer(result.text);
+  });
+
+  const askTasks = () => run(async (signal) => {
+    const last = addDays(today, 7);
+    const list = await sample.json(prompt(
+      `Sugira de 3 a 6 tarefas novas, entre ${today} e ${last}, que não repitam nem colidam com a agenda. Responda só com um array JSON neste formato: [{"date":"${today}","time":"08:00","title":"texto curto","area":"robotizz"}]. Áreas permitidas: ${AREAS.map((a) => a.id).join(", ")}.`
+    ), { signal });
+    const valid = (Array.isArray(list) ? list : []).filter((t) => isObject(t) && isDateKey(t.date) && t.date >= today && t.date <= last && text(t.title).trim())
+      .slice(0, 8).map((t) => ({
+        id: newId(), date: t.date, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : "", title: t.title.trim().slice(0, 120),
+        area: AREAS.some((a) => a.id === t.area) ? t.area : "disciplina", done: false, chosen: true,
+      }));
+    if (!valid.length) throw { code: "invalid_json" };
+    setSuggestions(valid);
+  });
+
+  const copy = async () => {
+    const full = prompt("Responda em no máximo 3 frases curtas, com uma ação concreta.");
+    try {
+      await navigator.clipboard.writeText(full);
+      setNote("Copiado. Agora é só colar em uma conversa com o Claude.");
+    } catch {
+      setManual(full);
+      setNote("Selecione o texto abaixo e copie.");
+    }
+  };
+
+  const addSuggestions = () => {
+    const chosen = suggestions.filter((t) => t.chosen).map(({ chosen: _, ...task }) => task);
+    update((s) => ({ ...s, tasks: [...s.tasks, ...chosen] }));
+    onClose();
   };
 
   return (
-    <Card icon={Target} title="Metas 2027" className="md:col-span-2">
-      <div className="grid gap-4 lg:grid-cols-3">
-        {value.map((goal, i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <label htmlFor={`${id}-${i}`} className="text-sm text-zinc-400">
-              Meta {i + 1}
-            </label>
-            <textarea
-              id={`${id}-${i}`}
-              rows={3}
-              value={goal}
-              onChange={updateGoal(i)}
-              placeholder="O que você quer alcançar em 2027?"
-              className={`${inputClass} resize-none leading-relaxed`}
-            />
+    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} onClick={(e) => e.target === dialog.current && onClose()}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[var(--card)] p-0 text-zinc-100 backdrop:bg-black/70">
+      <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <header className="flex items-start justify-between gap-3">
+          <div><h2 id={titleId} className="text-xl font-semibold text-zinc-50">{topic.title}</h2>
+            <p className="mt-1 text-sm text-zinc-400">A pergunta vai junto com seus registros recentes, metas, agenda e dinheiro do mês.</p></div>
+          <IconButton icon={X} label="Fechar" onClick={onClose} />
+        </header>
+        <textarea aria-label="Sua pergunta" rows={3} value={question} onChange={(e) => setQuestion(e.target.value)} className={`${inputClass} resize-none leading-relaxed`} />
+        <div className="flex flex-wrap gap-2">
+          {sample && !busy && <Button kind="main" onClick={askText} disabled={!question.trim()}><Sparkles className="h-4 w-4" aria-hidden="true" /> Perguntar</Button>}
+          {sample && !busy && topic.tasks && <Button onClick={askTasks} disabled={!question.trim()}>Sugerir tarefas</Button>}
+          {busy && <Button onClick={() => controller.current.abort()}>Parar</Button>}
+          <Button kind={sample ? "soft" : "main"} onClick={copy}>Copiar pergunta</Button>
+        </div>
+        <div aria-live="polite" className="flex flex-col gap-3">
+          {busy && !answer && <p className="text-zinc-400">Pensando…</p>}
+          {answer && <p className="rounded-xl bg-white/5 p-4 leading-relaxed whitespace-pre-line">{answer}</p>}
+          {note && <p className="text-sm text-zinc-300">{note}</p>}
+        </div>
+        {manual && <textarea readOnly rows={6} value={manual} aria-label="Pergunta para copiar" onFocus={(e) => e.target.select()} className={`${inputClass} text-sm`} />}
+        {answer && !busy && <Button onClick={() => { update((s) => ({ ...s, tips: { ...s.tips, [topic.tip]: answer } })); onClose(); }}>Fixar como dica no card</Button>}
+        {suggestions.length > 0 && (
+          <div className="flex flex-col gap-1">
+            {suggestions.map((t) => (
+              <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 py-2">
+                <input type="checkbox" checked={t.chosen} onChange={() => setSuggestions(suggestions.map((x) => (x.id === t.id ? { ...x, chosen: !x.chosen } : x)))} className="h-5 w-5 accent-[var(--ok)]" />
+                <span className="min-w-0"><span className="block break-words">{t.title}</span><span className="text-sm text-zinc-400">{weekdayShort(t.date)} {Number(t.date.slice(8))} {t.time}, {areaOf(t.area).label}</span></span>
+              </label>
+            ))}
+            <Button kind="main" className="mt-2" onClick={addSuggestions} disabled={!suggestions.some((t) => t.chosen)}>Adicionar à semana</Button>
           </div>
-        ))}
+        )}
       </div>
-    </Card>
+    </dialog>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* App                                                                        */
-/* -------------------------------------------------------------------------- */
+/* ========================================================================== */
+/* 13. Estrutura do app                                                       */
+/* ========================================================================== */
 
-function Header({ onExport }) {
+function SyncStatus({ sync, retry }) {
+  const label = { cloud: "Salvo na sua conta", saving: "Salvando…", local: "Salvo neste navegador", offline: "Só neste aparelho", error: "Não salvou ainda" }[sync];
   return (
-    <motion.header
-      initial={{ opacity: 0, y: -16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: "easeOut" }}
-      className="mb-10 flex flex-col gap-6 sm:mb-14 sm:flex-row sm:items-end sm:justify-between"
-    >
-      <div>
-        <h1 className="text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
-          Planner 2027
-        </h1>
-        <p className="mt-3 text-lg text-zinc-400">30 min para organizar seu ano</p>
-      </div>
-      <motion.button
-        type="button"
-        onClick={onExport}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-        className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#a855f7] px-5 py-3 font-semibold text-[#0a0a0a] transition-colors hover:bg-[#c084fc] outline-none focus-visible:ring-2 focus-visible:ring-white"
-      >
-        <Download className="h-5 w-5" aria-hidden="true" />
-        Exportar JSON
-      </motion.button>
-    </motion.header>
+    <p role="status" className={`text-sm ${sync === "error" ? "text-red-300" : "text-zinc-400"}`}>
+      {label}
+      {sync === "error" && <button type="button" onClick={retry} className={`ml-2 cursor-pointer rounded underline underline-offset-4 ${ring}`}>Tentar de novo</button>}
+    </p>
   );
 }
+
+function Navigation({ view, go, name, sync, retry }) {
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-white/5 px-4 py-8 lg:flex">
+        <div className="px-3">
+          <p className="text-xl font-semibold tracking-tight text-zinc-50">Planner {YEAR}</p>
+          <p className="mt-1 text-sm break-words text-zinc-400">{name || "30 min para organizar seu ano"}</p>
+        </div>
+        <nav aria-label="Telas" className="mt-8 flex flex-col gap-1">
+          {VIEWS.map((v) => (
+            <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? "page" : undefined}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-left font-medium transition-colors ${view === v.id ? "bg-white/10 text-zinc-50" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"} ${ring}`}>
+              <v.icon className={`h-5 w-5 ${view === v.id ? "text-[var(--hi)]" : ""}`} aria-hidden="true" />{v.label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-auto px-3"><SyncStatus sync={sync} retry={retry} /></div>
+      </aside>
+      <nav aria-label="Telas" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-7 border-t border-white/10 bg-[var(--card)] pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" onClick={() => go(v.id)} aria-label={v.label} aria-current={view === v.id ? "page" : undefined}
+            className={`flex h-15 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium ${view === v.id ? "text-[var(--hi)]" : "text-zinc-400"} ${ring}`}>
+            <v.icon className="h-5 w-5" aria-hidden="true" />{v.short}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function LoadingScreen({ onSkip }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="text-2xl font-semibold text-zinc-50">Planner {YEAR}</p>
+      <p className="max-w-sm text-zinc-400">{slow ? "Ainda não consegui abrir seus dados. Continuo tentando. Se seguir agora, o que você registrar fica só neste aparelho." : "Abrindo seus dados…"}</p>
+      {slow && <Button onClick={onSkip}>Usar só neste aparelho</Button>}
+    </div>
+  );
+}
+
+const SCREENS = { hoje: TodayView, metas: GoalsView, semana: WeekView, mes: MonthView, dinheiro: MoneyView, revisao: ReviewView, ajustes: SettingsView };
 
 export default function App() {
-  const [planner, setPlanner] = useLocalStorage(STORAGE_KEY, INITIAL_STATE);
+  const { state, update, sync, useOnlyHere, retry } = usePlanner();
+  const today = useToday();
+  const [view, setView] = useState("hoje");
+  const [area, setArea] = useState(null);
+  const [picked, setPicked] = useState(null);
+  const [topic, setTopic] = useState(null);
+  const [sample, setSample] = useState(null);
 
-  /** Liga um card à sua fatia do estado. */
-  const bind = (section) => ({
-    value: planner[section],
-    onChange: (update) =>
-      setPlanner((prev) => ({ ...prev, [section]: update(prev[section]) })),
-  });
+  useEffect(() => {
+    if (!isHosted()) return undefined;
+    let active = true;
+    window.claude.use("sample").then((fn) => active && setSample(() => fn)).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const go = (next, nextArea = null) => {
+    setView(next);
+    setArea(nextArea);
+    window.scrollTo(0, 0);
+  };
+  const date = picked ?? today;
+  const setDate = (key) => setPicked(key >= today ? null : key);
+  const theme = THEMES[state.theme];
+  const Screen = SCREENS[view];
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#0a0a0a] font-sans text-zinc-100 antialiased">
-        <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-16">
-          <Header onExport={() => downloadJson(planner, "planner-2027.json")} />
-          <motion.div
-            variants={gridVariants}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8"
-          >
-            <SleepCard {...bind("sleep")} />
-            <WorkoutCard {...bind("workout")} />
-            <FinanceCard {...bind("finance")} />
-            <ConsistencyCard {...bind("consistency")} />
-            <GoalsCard {...bind("goals")} />
-          </motion.div>
-        </main>
-      </div>
+      <Planner.Provider value={{ state, update, today, date, setDate, area, go, ask: setTopic }}>
+        <div className="min-h-dvh bg-[var(--bg)] font-sans text-zinc-100 antialiased"
+          style={{ "--bg": theme.bg, "--card": theme.card, "--ok": theme.ok, "--hi": theme.hi }}>
+          {sync === "loading" ? <LoadingScreen onSkip={useOnlyHere} /> : (
+            <div className="mx-auto flex max-w-[1600px]">
+              <Navigation view={view} go={go} name={state.name.trim()} sync={sync} retry={retry} />
+              <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-8 sm:pt-10 lg:pb-12">
+                <Screen key={view} />
+                <div className="mt-8 lg:hidden"><SyncStatus sync={sync} retry={retry} /></div>
+              </main>
+            </div>
+          )}
+          {topic && <AskDialog topic={topic} sample={sample} onClose={() => setTopic(null)} />}
+        </div>
+      </Planner.Provider>
     </MotionConfig>
   );
 }

@@ -3,10 +3,11 @@ import {
 } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import {
-  AlertTriangle, Ban, BarChart3, BookOpen, Bot, CalendarDays, Check, ChevronDown,
-  ChevronLeft, ChevronRight, Crosshair, Download, Droplet, Dumbbell, FileText, Grid3x3,
-  GraduationCap, HardHat, HeartPulse, Minus, Moon, PiggyBank, Play, Plus, SlidersHorizontal, Sparkles, Sun, Target, Timer,
-  Trash2, Undo2, Upload, Utensils, Wallet, X,
+  AlertTriangle, Baby, Ban, Banknote, BarChart3, Bike, BookOpen, Bot, Brain, Briefcase, Building2, CalendarDays, Car, Check,
+  ChevronDown, ChevronLeft, ChevronRight, Coffee, Coins, CreditCard, Crosshair, Dog, Download, Droplet, Dumbbell, FileText,
+  Flame, Fuel, Gamepad2, Gift, GraduationCap, Grid3x3, Hammer, Handshake, HardHat, HeartPulse, House, Landmark, Laptop, Leaf,
+  Megaphone, Minus, Moon, Music, Package, Pencil, PiggyBank, Pill, Plane, Play, Plus, Receipt, ShoppingCart, SlidersHorizontal,
+  Smartphone, Smile, Sparkles, Star, Store, Sun, Target, Timer, Trash2, TrendingUp, Undo2, Upload, Users, Utensils, Wallet, Wrench, X,
 } from "lucide-react";
 
 /* ========================================================================== */
@@ -47,15 +48,63 @@ const HABITS = [
   { id: "reading", label: "Leitura", area: "aprender", icon: BookOpen, done: (d, t) => sum(d.reading) >= t.reading },
 ];
 
+/** Ícones que podem ser escolhidos. A chave é o que fica salvo, então não renomeie. */
+const ICONS = {
+  Wallet: ["Carteira", Wallet], PiggyBank: ["Cofrinho", PiggyBank], Landmark: ["Banco", Landmark], CreditCard: ["Cartão", CreditCard],
+  Banknote: ["Dinheiro", Banknote], Coins: ["Moedas", Coins], TrendingUp: ["Alta", TrendingUp], BarChart3: ["Gráfico", BarChart3],
+  Receipt: ["Recibo", Receipt], FileText: ["Documento", FileText], Bot: ["Robô", Bot], HardHat: ["Capacete", HardHat],
+  Hammer: ["Martelo", Hammer], Wrench: ["Ferramenta", Wrench], Package: ["Pacote", Package], Building2: ["Prédio", Building2],
+  House: ["Casa", House], Store: ["Loja", Store], Briefcase: ["Maleta", Briefcase], Handshake: ["Acordo", Handshake],
+  Users: ["Equipe", Users], Megaphone: ["Anúncio", Megaphone], Laptop: ["Computador", Laptop], Smartphone: ["Celular", Smartphone],
+  ShoppingCart: ["Mercado", ShoppingCart], Utensils: ["Refeição", Utensils], Coffee: ["Café", Coffee], Car: ["Carro", Car],
+  Fuel: ["Combustível", Fuel], Plane: ["Viagem", Plane], HeartPulse: ["Saúde", HeartPulse], Pill: ["Remédio", Pill],
+  Dumbbell: ["Treino", Dumbbell], Bike: ["Bicicleta", Bike], Brain: ["Mente", Brain], Smile: ["Humor", Smile],
+  GraduationCap: ["Estudo", GraduationCap], BookOpen: ["Livro", BookOpen], Music: ["Música", Music], Gamepad2: ["Jogos", Gamepad2],
+  Baby: ["Filhos", Baby], Dog: ["Pet", Dog], Gift: ["Presente", Gift], Leaf: ["Folha", Leaf], Droplet: ["Gota", Droplet],
+  Moon: ["Lua", Moon], Sun: ["Sol", Sun], Star: ["Estrela", Star], Flame: ["Fogo", Flame], Target: ["Alvo", Target],
+  Timer: ["Cronômetro", Timer], Plus: ["Mais", Plus],
+};
+const iconOf = (name) => (Object.hasOwn(ICONS, name) ? ICONS[name][1] : Wallet);
+
+const COLORS = {
+  "#22c55e": "Verde", "#2dd4bf": "Turquesa", "#38bdf8": "Azul", "#818cf8": "Índigo", "#c084fc": "Roxo",
+  "#f472b6": "Rosa", "#fb7185": "Coral", "#ff6a4a": "Laranja", "#fbbf24": "Âmbar", "#d4d4d8": "Cinza",
+};
+
 const THEMES = {
-  verde: { label: "Verde e roxo", bg: "#0a0a0a", card: "#1a1a1a", soft: "#262626", ok: "#22c55e", hi: "#c084fc" },
-  azul: { label: "Azul noturno", bg: "#03060f", card: "#0a1330", soft: "#18244a", ok: "#6aaefc", hi: "#93c5fd" },
+  verde: { label: "Verde e roxo", bg: "#0a0a0a", card: "#1a1a1a", ok: "#22c55e", hi: "#c084fc" },
+  azul: { label: "Azul noturno", bg: "#03060f", card: "#0a1330", ok: "#6aaefc", hi: "#93c5fd" },
+  preto: { label: "Preto puro", bg: "#000000", card: "#0f0f10", ok: "#e4e4e7", hi: "#a1a1aa" },
+  grafite: { label: "Grafite", bg: "#17181b", card: "#24262b", ok: "#38bdf8", hi: "#fbbf24" },
+  floresta: { label: "Verde-escuro", bg: "#04100a", card: "#0b2116", ok: "#4ade80", hi: "#fcd34d" },
+  marinho: { label: "Azul-marinho", bg: "#071225", card: "#0f2140", ok: "#2dd4bf", hi: "#7dd3fc" },
+  obra: { label: "Obra", bg: "#100c07", card: "#211a11", ok: "#fbbf24", hi: "#fb923c" },
+  roxo: { label: "Roxo", bg: "#0b0713", card: "#1b1229", ok: "#c084fc", hi: "#f0abfc" },
+  vinho: { label: "Vinho", bg: "#12060b", card: "#240f18", ok: "#fb7185", hi: "#fdba74" },
+};
+
+/** Clareia uma cor até ficar legível sobre o fundo dos cards (contraste 4,5). */
+function readable(hex, background) {
+  const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const light = (rgb) => sum(rgb.map((v, i) => {
+    const c = v / 255;
+    return (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
+  }));
+  const base = light(parse(background));
+  let rgb = parse(hex);
+  while ((light(rgb) + 0.05) / (base + 0.05) < 4.5) rgb = rgb.map((v) => Math.min(255, v + 8));
+  return `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+const paletteOf = (state) => {
+  const theme = THEMES[state.theme];
+  const accent = state.accent ?? theme;
+  return { ...theme, ok: readable(accent.ok, theme.card), hi: readable(accent.hi, theme.card) };
 };
 
 /** Indicadores semanais das empresas. A chave também é o nome do alvo em "targets". */
 const COMPANIES = [
-  { id: "robotizz", label: "Robotizz", income: "incomeRobotizz", kpis: [["posts", "Peças publicadas"], ["leads", "Leads registrados"]] },
-  { id: "dejavite", label: "Dejavite", income: "incomeDejavite", kpis: [["visits", "Visitas técnicas"], ["quotes", "Orçamentos enviados"]] },
+  { id: "robotizz", label: "Robotizz", kpis: [["posts", "Peças publicadas"], ["leads", "Leads registrados"]] },
+  { id: "dejavite", label: "Dejavite", kpis: [["visits", "Visitas técnicas"], ["quotes", "Orçamentos enviados"]] },
 ];
 const KPI_KEYS = COMPANIES.flatMap((c) => c.kpis.map(([key]) => key));
 
@@ -69,17 +118,28 @@ const AUTO_SOURCES = {
   visits: { label: "Visitas técnicas (Dejavite)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.visits)) },
   quotes: { label: "Orçamentos enviados (Dejavite)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.quotes)) },
   save: { label: "Dinheiro guardado", read: (s, ok) => sum(s.money.filter((m) => m.type === "save" && ok(m.date)).map((m) => m.amount)) },
-  incomeRobotizz: { label: "Faturamento Robotizz", read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === "robotizz" && ok(m.date)).map((m) => m.amount)) },
-  incomeDejavite: { label: "Faturamento Dejavite", read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === "dejavite" && ok(m.date)).map((m) => m.amount)) },
 };
+/** As fixas mais o faturamento de cada fonte cadastrada ("income:<id>"). */
+const autoSources = (state) => ({
+  ...AUTO_SOURCES,
+  ...Object.fromEntries(state.sources.map((src) => [`income:${src.id}`, {
+    label: `Faturamento ${src.name}`,
+    read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === src.id && ok(m.date)).map((m) => m.amount)),
+  }])),
+});
 const days = (state, ok) => Object.keys(state.days).filter(ok).map((k) => dayOf(state, k));
 
+const ENTRY_TYPES = { out: "Saiu", in: "Entrou", save: "Guardei" };
+const named = (list) => list.map(([name, icon]) => ({ name, icon }));
 const CATEGORIES = {
-  in: ["Assinaturas", "Obras", "Serviços", "Outros"],
-  out: ["Casa", "Alimentação", "Transporte", "Saúde", "Lazer", "Tráfego pago", "Materiais", "Equipe", "Ferramentas", "Outros"],
-  save: ["Reserva", "Investimento"],
+  out: named([["Casa", "House"], ["Alimentação", "Utensils"], ["Transporte", "Car"], ["Saúde", "HeartPulse"], ["Lazer", "Gamepad2"], ["Tráfego pago", "Megaphone"], ["Materiais", "Package"], ["Equipe", "Users"], ["Ferramentas", "Wrench"], ["Outros", "Wallet"]]),
+  in: named([["Assinaturas", "Bot"], ["Obras", "HardHat"], ["Serviços", "Briefcase"], ["Outros", "Wallet"]]),
+  save: named([["Reserva", "PiggyBank"], ["Investimento", "TrendingUp"]]),
 };
-const ORIGINS = [["pessoal", "Pessoal"], ["robotizz", "Robotizz"], ["dejavite", "Dejavite"]];
+const SOURCES = [
+  { id: "robotizz", name: "Robotizz", icon: "Bot", color: "#38bdf8", target: 3000, archived: false },
+  { id: "dejavite", name: "Dejavite", icon: "HardHat", color: "#ff6a4a", target: 40000, archived: false },
+];
 const MILESTONES = [3, 7, 14, 30, 60, 100, 200, 365];
 
 /* ========================================================================== */
@@ -133,14 +193,20 @@ const plural = (n, one, many) => `${number(n)} ${n === 1 ? one : many}`;
 /* 3. Modelo de dados                                                         */
 /* ========================================================================== */
 
-const EMPTY_DAY = { bed: "", wake: "", water: [], protein: [], deep: [], reading: [], workout: false, sober: null, phone: false, focus: "", focusDone: false, kpis: Object.fromEntries(KPI_KEYS.map((k) => [k, 0])) };
+const EMPTY_DAY = { bed: "", wake: "", water: [], protein: [], deep: [], reading: [], workout: false, sober: null, phone: false, focus: "", focusDone: false, extra: {}, kpis: Object.fromEntries(KPI_KEYS.map((k) => [k, 0])) };
 
 const DEFAULTS = {
   sample: false,
   name: "Gabriel",
   theme: "verde",
   cards: Object.fromEntries(HABITS.map((h) => [h.id, true])),
-  targets: { sleep: 7.5, water: 3000, workout: 5, protein: 150, deep: 180, reading: 20, posts: 3, leads: 10, visits: 8, quotes: 10, save: 30000, incomeRobotizz: 3000, incomeDejavite: 40000, spend: 6000 },
+  targets: { sleep: 7.5, water: 3000, workout: 5, protein: 150, deep: 180, reading: 20, posts: 3, leads: 10, visits: 8, quotes: 10, save: 30000, spend: 6000 },
+  accent: null,
+  icons: {},
+  habits: [],
+  sources: SOURCES,
+  categories: CATEGORIES,
+  banks: [],
   timer: null,
   days: {},
   tasks: [],
@@ -158,16 +224,24 @@ const sleepHours = ({ bed, wake }) => {
   return ((minutes(wake) - minutes(bed) + 1440) % 1440) / 60;
 };
 
-const activeHabits = (state) => HABITS.filter((h) => state.cards[h.id]);
+/** Cards criados pela pessoa viram hábitos iguais aos outros. */
+const customHabit = (h) => ({
+  id: h.id, label: h.name, area: h.area, icon: iconOf(h.icon), since: h.since, custom: h,
+  done: (d) => sum(d.extra[h.id]) >= h.target,
+});
+const allHabits = (state) => [...HABITS, ...state.habits.map(customHabit)];
+const activeHabits = (state) => allHabits(state).filter((h) => state.cards[h.id] !== false);
+/** Um card novo não derruba a consistência dos dias anteriores à criação dele. */
+const habitsOn = (state, key) =>
+  activeHabits(state).filter((h) => !h.since || key >= h.since || dayOf(state, key).extra[h.id]?.length > 0);
 
 const dayScore = (state, key) => {
-  const habits = activeHabits(state);
+  const habits = habitsOn(state, key);
   const day = dayOf(state, key);
   const done = habits.filter((h) => h.done(day, state.targets)).length;
   return { done, total: habits.length, percent: percentOf(done, habits.length) };
 };
 
-/** Dias seguidos sem álcool. O dia em aberto não quebra a sequência. */
 const soberStreak = (state, key) => {
   let cursor = dayOf(state, key).sober === null ? addDays(key, -1) : key;
   let streak = 0;
@@ -183,7 +257,7 @@ const countsForYear = (today) => (key) =>
   Number(today.slice(0, 4)) < YEAR || key.startsWith(String(YEAR));
 
 const goalValue = (state, goal, today) =>
-  goal.auto ? AUTO_SOURCES[goal.auto].read(state, countsForYear(today)) : goal.current;
+  goal.auto ? (autoSources(state)[goal.auto]?.read(state, countsForYear(today)) ?? goal.current) : goal.current;
 const goalPercent = (state, goal, today) => percentOf(goalValue(state, goal, today), goal.target);
 const areaPercent = (state, area, today) => {
   const goals = state.goals.filter((g) => g.area === area);
@@ -194,12 +268,31 @@ const areaPercent = (state, area, today) => {
 const moneyOf = (state, month) => {
   const entries = state.money.filter((m) => m.date.startsWith(month));
   const total = (type, origin) => sum(entries.filter((m) => m.type === type && (!origin || m.origin === origin)).map((m) => m.amount));
-  const company = (id) => ({ income: total("in", id), spent: total("out", id) });
   return {
-    entries, income: total("in"), spent: total("out", "pessoal"), saved: total("save"), balance: total("in") - total("out"),
-    robotizz: company("robotizz"), dejavite: company("dejavite"),
+    entries, income: total("in"), spent: total("out", "pessoal"), saved: total("save"), earned: total("in") - total("in", "pessoal"),
+    source: (id) => ({ income: total("in", id), spent: total("out", id) }),
   };
 };
+
+const activeSources = (state) => state.sources.filter((x) => !x.archived);
+const originName = (state, id) => (id === "pessoal" ? "Pessoal" : state.sources.find((x) => x.id === id)?.name ?? "Fonte removida");
+const bankName = (state, id) => state.banks.find((b) => b.id === id)?.name ?? "";
+const sameName = (a, b) => a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
+
+/** Quem já tem lançamentos é só escondido, para o histórico continuar certo. */
+const removeFrom = (key, field, id) => (s) => ({
+  ...s,
+  [key]: s.money.some((m) => m[field] === id)
+    ? s[key].map((x) => (x.id === id ? { ...x, archived: true } : x))
+    : s[key].filter((x) => x.id !== id),
+});
+/** Cria, edita ou exclui uma categoria. Renomear leva junto os lançamentos dela. */
+const saveCategory = (type, before, item) => (s) => ({
+  ...s,
+  categories: { ...s.categories, [type]: before ? s.categories[type].map((c) => (c.name === before ? item : c)) : [...s.categories[type], item] },
+  money: before && before !== item.name ? s.money.map((m) => (m.type === type && m.category === before ? { ...m, category: item.name } : m)) : s.money,
+});
+const removeCategory = (type, name) => (s) => ({ ...s, categories: { ...s.categories, [type]: s.categories[type].filter((c) => c.name !== name) } });
 
 /** Ritmo semanal necessário para fechar uma meta até 31 de dezembro. */
 const goalPace = (state, goal, today) => {
@@ -222,9 +315,11 @@ const savingPlan = (state, today) => {
 
 const monthStats = (state, month, today) => {
   const elapsed = monthDays(month).filter((k) => k <= today);
-  const habits = activeHabits(state).map((h) => {
-    const done = elapsed.filter((k) => h.done(dayOf(state, k), state.targets)).length;
-    return { ...h, count: done, percent: Math.round(percentOf(done, elapsed.length)) };
+  const habits = activeHabits(state).flatMap((h) => {
+    const counted = h.since ? elapsed.filter((k) => habitsOn(state, k).some((x) => x.id === h.id)) : elapsed;
+    if (h.since && !counted.length) return [];
+    const done = counted.filter((k) => h.done(dayOf(state, k), state.targets)).length;
+    return [{ ...h, count: done, percent: Math.round(percentOf(done, counted.length)) }];
   });
   const average = habits.length ? Math.round(sum(habits.map((h) => h.percent)) / habits.length) : 0;
   const strong = elapsed.filter((k) => dayScore(state, k).percent >= 80).length;
@@ -240,6 +335,10 @@ const monthHistory = (state, month, today) =>
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const text = (v) => (typeof v === "string" ? v : "");
 const amount = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+/** Alvo zero deixaria o card sempre cumprido. */
+const positive = (v) => (amount(v) > 0 ? amount(v) : 1);
+const isHex = (v) => /^#[0-9a-f]{6}$/i.test(v);
+const iconName = (v, fallback) => (Object.hasOwn(ICONS, v) ? v : fallback);
 const isDateKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Aceita dados salvos ou importados e devolve sempre um estado válido. */
@@ -255,8 +354,38 @@ function normalize(raw) {
   const cards = { ...DEFAULTS.cards };
   for (const key of Object.keys(cards)) if (typeof s.cards?.[key] === "boolean") cards[key] = s.cards[key];
 
+  const habits = list(s.habits).filter((h) => text(h.id) && text(h.name).trim()).map((h) => ({
+    id: h.id, name: h.name, icon: iconName(h.icon, "Star"), area: areaId(h.area), kind: h.kind === "count" ? "count" : "check",
+    unit: text(h.unit), target: h.kind === "count" ? positive(h.target) : 1, step: h.kind === "count" ? positive(h.step) : 1,
+    since: isDateKey(h.since) ? h.since : "",
+  }));
+  for (const h of habits) if (s.cards?.[h.id] === false) cards[h.id] = false;
+
+  // Antes de existirem fontes editáveis, a meta de cada empresa ficava em "targets".
+  const oldTarget = { robotizz: s.targets?.incomeRobotizz, dejavite: s.targets?.incomeDejavite };
+  const sources = Array.isArray(s.sources)
+    ? list(s.sources).filter((x) => text(x.id) && text(x.name).trim()).map((x) => ({
+        id: x.id, name: x.name, icon: iconName(x.icon, "Store"), color: isHex(x.color) ? x.color : "#38bdf8",
+        target: Math.max(0, amount(x.target)), archived: x.archived === true,
+      }))
+    : SOURCES.map((x) => ({ ...x, target: oldTarget[x.id] === undefined ? x.target : Math.max(0, amount(oldTarget[x.id])) }));
+  const categories = Object.fromEntries(Object.entries(CATEGORIES).map(([type, initial]) => {
+    const saved = list(s.categories?.[type]).filter((c) => text(c.name).trim()).map((c) => ({ name: c.name, icon: iconName(c.icon, "Wallet") }));
+    return [type, saved.length ? saved : initial];
+  }));
+  const autoKey = (v) => {
+    const key = { incomeRobotizz: "income:robotizz", incomeDejavite: "income:dejavite" }[v] ?? text(v);
+    return Object.hasOwn(AUTO_SOURCES, key) || key.startsWith("income:") ? key : "";
+  };
+
   return {
     sample: s.sample === true,
+    accent: isHex(s.accent?.ok) && isHex(s.accent?.hi) ? { ok: s.accent.ok, hi: s.accent.hi } : null,
+    icons: Object.fromEntries(Object.entries(isObject(s.icons) ? s.icons : {}).filter(([, v]) => Object.hasOwn(ICONS, v))),
+    habits,
+    sources,
+    categories,
+    banks: list(s.banks).filter((b) => text(b.id) && text(b.name).trim()).map((b) => ({ id: b.id, name: b.name, icon: iconName(b.icon, "Landmark"), archived: b.archived === true })),
     name: text(s.name),
     theme: Object.hasOwn(THEMES, s.theme) ? s.theme : "verde",
     cards,
@@ -269,6 +398,7 @@ function normalize(raw) {
           water: numbers(d.water), protein: numbers(d.protein), deep: numbers(d.deep), reading: numbers(d.reading),
           workout: d.workout === true, sober: typeof d.sober === "boolean" ? d.sober : null,
           phone: d.phone === true, focus: text(d.focus), focusDone: d.focusDone === true,
+          extra: Object.fromEntries(Object.entries(isObject(d.extra) ? d.extra : {}).map(([k, v]) => [k, numbers(v)])),
           kpis: Object.fromEntries(KPI_KEYS.map((k) => [k, Math.max(0, amount(d.kpis?.[k]))])),
         }])
     ),
@@ -277,11 +407,11 @@ function normalize(raw) {
     })),
     goals: list(s.goals).map((g) => ({
       id: text(g.id) || newId(), area: areaId(g.area), title: text(g.title), unit: text(g.unit),
-      current: amount(g.current), target: amount(g.target), auto: Object.hasOwn(AUTO_SOURCES, g.auto) ? g.auto : "",
+      current: amount(g.current), target: amount(g.target), auto: autoKey(g.auto),
     })),
     money: list(s.money).filter((m) => isDateKey(m.date)).map((m) => ({
-      id: text(m.id) || newId(), date: m.date, type: Object.hasOwn(CATEGORIES, m.type) ? m.type : "out",
-      origin: ORIGINS.some(([id]) => id === m.origin) ? m.origin : "pessoal",
+      id: text(m.id) || newId(), date: m.date, type: Object.hasOwn(ENTRY_TYPES, m.type) ? m.type : "out",
+      origin: text(m.origin) || "pessoal", bank: text(m.bank),
       category: text(m.category) || "Outros", note: text(m.note), amount: amount(m.amount),
     })),
     reviews: Object.fromEntries(
@@ -742,7 +872,7 @@ function buildContext(state, today) {
   const t = state.targets;
   const recent = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).filter((k) => state.days[k]).map((k) => {
     const d = dayOf(state, k);
-    return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}.`;
+    return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}${state.habits.map((h) => `; ${h.name} ${h.kind === "check" ? (sum(d.extra[h.id]) ? "sim" : "não") : `${sum(d.extra[h.id])} ${h.unit}`}`).join("")}.`;
   });
   const goals = state.goals.map((g) => `${areaOf(g.area).label}: ${g.title} (${number(goalValue(state, g, today))} de ${number(g.target)} ${g.unit})`);
   const week = weekOf(today);
@@ -756,7 +886,7 @@ function buildContext(state, today) {
     `Metas de ${YEAR}:\n${goals.join("\n") || "nenhuma"}`,
     `Agenda:\n${tasks.join("\n") || "vazia"}`,
     `Alvos semanais das empresas: ${t.posts} peças e ${t.leads} leads na Robotizz; ${t.visits} visitas e ${t.quotes} orçamentos na Dejavite.`,
-    `Dinheiro em ${month}: Robotizz faturou ${money(m.robotizz.income)} (meta ${money(t.incomeRobotizz)}) e gastou ${money(m.robotizz.spent)}; Dejavite faturou ${money(m.dejavite.income)} (meta ${money(t.incomeDejavite)}) e gastou ${money(m.dejavite.spent)}; gastos pessoais ${money(m.spent)} (limite ${money(t.spend)}); guardado no mês ${money(m.saved)}. Meta de guardar no ano: ${money(t.save)}.`,
+    `Dinheiro em ${month}: ${activeSources(state).map((x) => `${x.name} faturou ${money(m.source(x.id).income)} (meta ${money(x.target)}) e gastou ${money(m.source(x.id).spent)}`).join("; ") || "nenhuma fonte de faturamento cadastrada"}; gastos pessoais ${money(m.spent)} (limite ${money(t.spend)}); guardado no mês ${money(m.saved)}. Meta de guardar no ano: ${money(t.save)}.`,
   ].join("\n\n");
 }
 
@@ -772,6 +902,9 @@ const inputClass = `w-full min-w-0 rounded-xl border border-white/10 bg-[var(--b
 const gridMotion = { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } };
 const cardMotion = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
 
+/** Até três colunas; um último card sozinho ocupa a linha inteira. */
+const trio = "md:grid-cols-2 xl:grid-cols-3 md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*:last-child:nth-child(3n+1)]:col-span-3";
+
 function Grid({ className = "", children }) {
   return (
     <motion.div variants={gridMotion} initial="hidden" animate="visible" className={`grid gap-4 sm:gap-5 ${className}`}>
@@ -780,7 +913,8 @@ function Grid({ className = "", children }) {
   );
 }
 
-function Card({ icon: Icon, title, subtitle, ask, aside, className = "", children }) {
+function Card({ icon: Icon, onPickIcon, title, subtitle, ask, aside, className = "", children }) {
+  const [picking, setPicking] = useState(false);
   return (
     <motion.section
       variants={cardMotion}
@@ -790,7 +924,13 @@ function Card({ icon: Icon, title, subtitle, ask, aside, className = "", childre
       {title && (
         <header className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            {Icon && <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hi)]" aria-hidden="true" />}
+            {Icon && !onPickIcon && <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hi)]" aria-hidden="true" />}
+            {onPickIcon && (
+              <button type="button" aria-label={`Trocar o ícone de ${title}`} title="Trocar o ícone" onClick={() => setPicking(true)}
+                className={`-my-2 -ml-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/5 text-[var(--hi)] transition-colors hover:bg-white/10 ${ring}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-zinc-50">{title}</h2>
               {subtitle && <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>}
@@ -798,6 +938,11 @@ function Card({ icon: Icon, title, subtitle, ask, aside, className = "", childre
           </div>
           {ask ? <AskButton topic={ask} /> : aside}
         </header>
+      )}
+      {picking && (
+        <Modal title={`Ícone de ${title}`} onClose={() => setPicking(false)}>
+          <IconGrid onPick={(name) => { onPickIcon(name); setPicking(false); }} />
+        </Modal>
       )}
       {children}
     </motion.section>
@@ -926,6 +1071,71 @@ function Field({ label, children }) {
 }
 
 /** Campo numérico que pode ficar vazio enquanto a pessoa digita. */
+function Modal({ title, subtitle, onClose, children }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} onClick={(e) => e.target === dialog.current && onClose()}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[var(--card)] p-0 text-zinc-100 backdrop:bg-black/70">
+      <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-xl font-semibold break-words text-zinc-50">{title}</h2>
+            {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+          </div>
+          <IconButton icon={X} label="Fechar" onClick={onClose} className="-mt-2 -mr-2" />
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function IconGrid({ value, onPick }) {
+  return (
+    <div role="group" aria-label="Ícone" className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+      {Object.entries(ICONS).map(([name, [label, Icon]]) => (
+        <button key={name} type="button" aria-label={label} title={label} aria-pressed={value === name} onClick={() => onPick(name)}
+          className={`flex h-11 cursor-pointer items-center justify-center rounded-xl transition-colors ${value === name ? "bg-[var(--ok)] text-[#0a0a0a]" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Cria ou edita algo com nome e ícone: fonte, categoria, banco ou card. "fields" recebe (rascunho, mudar). */
+function ItemDialog({ title, subtitle, item, taken = [], fields, onSave, onDelete, deleteLabel = "Excluir", onClose }) {
+  const [draft, setDraft] = useState(item);
+  const change = (patch) => setDraft((d) => ({ ...d, ...patch }));
+  const name = draft.name.trim();
+  const repeated = taken.some((t) => sameName(t, name) && !sameName(t, item.name));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!name || repeated) return;
+    onSave({ ...draft, name });
+    onClose();
+  };
+  return (
+    <Modal title={title} subtitle={subtitle} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Nome"><input autoFocus required maxLength={40} value={draft.name} onChange={(e) => change({ name: e.target.value })} className={inputClass} /></Field>
+        {repeated && <p role="alert" className="text-sm text-amber-300">Já existe um item com esse nome.</p>}
+        {fields?.(draft, change)}
+        <div>
+          <p className="mb-2 text-sm text-zinc-400">Ícone</p>
+          <div className="max-h-56 overflow-y-auto rounded-xl p-1"><IconGrid value={draft.icon} onPick={(icon) => change({ icon })} /></div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button kind="main" type="submit" className="flex-1" disabled={!name || repeated}>Salvar</Button>
+          {onDelete && <ConfirmButton confirm="Excluir mesmo?" onConfirm={() => { onDelete(); onClose(); }}><Trash2 className="h-4 w-4" aria-hidden="true" /> {deleteLabel}</ConfirmButton>}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function NumberInput({ value, onChange, ...props }) {
   const [draft, setDraft] = useState(null);
   return (
@@ -1249,8 +1459,45 @@ function SoberCard() {
   );
 }
 
+/** Card criado pela pessoa: de marcar (sim ou não) ou de somar até um alvo. */
+function CustomCard({ habit }) {
+  const { day, change, state, date, targets } = useDay();
+  const { id, kind, unit, target, step } = habit.custom;
+  const values = day.extra[id] ?? [];
+  const total = sum(values);
+  const set = (next) => change({ extra: { ...day.extra, [id]: next } });
+  const describe = (n) => `${number(n, 1)} ${unit}`.trim();
+  const week = weekOf(date).filter((k) => habit.done(dayOf(state, k), targets)).length;
+  return (
+    <Card icon={habit.icon} title={habit.label} subtitle={kind === "count" ? `Meta ${describe(target)} por dia` : "Uma vez por dia"}
+      ask={habitTopic(id, habit.label, `Como mantenho constância em "${habit.label}"?`)}>
+      {kind === "check" ? (
+        <>
+          <Big value={`${week}/7`}>nesta semana</Big>
+          <Button kind={total ? "soft" : "main"} aria-pressed={total > 0} onClick={() => set(total ? [] : [1])}>
+            {total ? <><Check className="h-4 w-4" aria-hidden="true" /> Feito, desmarcar</> : "Marcar como feito"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Big value={describe(total)}>{total >= target ? "meta batida" : `faltam ${describe(target - total)}`}</Big>
+          <Bar percent={percentOf(total, target)} label={habit.label} />
+          <div className="flex flex-wrap gap-2">
+            <Button kind="main" onClick={() => set([...values, step])}>+{describe(step)}</Button>
+            <Button onClick={() => set([...values, step * 2])}>+{number(step * 2, 1)}</Button>
+            <Button onClick={() => set(values.slice(0, -1))} disabled={!values.length}><Undo2 className="h-4 w-4" aria-hidden="true" /> Desfazer</Button>
+          </div>
+        </>
+      )}
+      <WeekBars date={date} read={(d) => sum(d.extra[id])} target={target} describe={kind === "check" ? (n) => (n ? "feito" : "não feito") : describe} />
+      <Tip id={id}>{week === 7 ? "Semana completa." : `Cumprido em ${plural(week, "dia", "dias")} desta semana.`}</Tip>
+    </Card>
+  );
+}
+
 function HabitCard({ habit }) {
   const { day, targets } = useDay();
+  if (habit.custom) return <CustomCard habit={habit} />;
   if (habit.id === "sleep") return <SleepCard />;
   if (habit.id === "water") return <WaterCard />;
   if (habit.id === "workout") return <WorkoutCard />;
@@ -1366,7 +1613,7 @@ function TodayView() {
             {year < YEAR ? <Stat value={diffDays(date, `${YEAR}-01-01`)} label={`dias para ${YEAR}`} />
               : year > YEAR ? <Stat value="365/365" label={`${YEAR} completo`} />
               : <Stat value={`${dayOfYear}/365`} label="dia do ano" />}
-            <Stat value={number(moneyOf(state, date.slice(0, 7)).income / 1000, 1) + " mil"} label="faturados no mês, duas empresas" />
+            <Stat value={number(moneyOf(state, date.slice(0, 7)).earned / 1000, 1) + " mil"} label="faturados no mês" />
             {state.cards.sober ? <Stat value={soberStreak(state, date)} label="dias sem álcool" />
               : <Stat value={state.goals.length} label="metas ativas" />}
           </div>
@@ -1404,11 +1651,11 @@ function TodayView() {
       <Grid className="md:grid-cols-2">{COMPANIES.map((c) => <CompanyCard key={c.id} company={c} />)}</Grid>
 
       <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Seu dia</h2>
-      <Grid className="md:grid-cols-2 xl:grid-cols-3 md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*:last-child:nth-child(3n+1)]:col-span-3">
+      <Grid className={trio}>
         {activeHabits(state).map((h) => <HabitCard key={h.id} habit={h} />)}
       </Grid>
       <p className="mt-6 text-sm text-zinc-400">
-        Quer ligar ou desligar um card?{" "}
+        Quer criar, ligar ou desligar um card?{" "}
         <button type="button" onClick={() => go("ajustes")} className={`cursor-pointer rounded font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abra “Do seu jeito”</button>.
       </p>
     </>
@@ -1484,7 +1731,7 @@ function GoalRow({ goal }) {
           <Field label="Como atualiza">
             <select value={goal.auto} onChange={(e) => change({ auto: e.target.value })} className={inputClass}>
               <option value="">Eu atualizo</option>
-              {Object.entries(AUTO_SOURCES).map(([id, source]) => <option key={id} value={id}>{source.label}</option>)}
+              {Object.entries(autoSources(state)).map(([id, source]) => <option key={id} value={id}>{source.label}</option>)}
             </select>
           </Field>
           {!goal.auto && <Field label="Onde estou"><NumberInput value={goal.current} onChange={(current) => change({ current })} /></Field>}
@@ -1558,6 +1805,7 @@ function AreaPanel({ area }) {
   const tasks = state.tasks.filter((t) => t.area === area.id && !t.done && t.date >= today).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1)).slice(0, 6);
   const month = moneyOf(state, today.slice(0, 7));
   const company = COMPANIES.find((c) => c.id === area.id);
+  const source = activeSources(state).find((x) => x.id === area.id);
   const percent = areaPercent(state, area.id, today);
 
   return (
@@ -1581,7 +1829,7 @@ function AreaPanel({ area }) {
       </div>
       <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-2">
         {company && <CompanyCard company={company} />}
-        {company && <IncomeCard company={company} month={today.slice(0, 7)} />}
+        {source && <IncomeCard source={source} month={today.slice(0, 7)} />}
         {area.id === "dinheiro" && (
           <>
             <SavingCard />
@@ -1666,7 +1914,7 @@ function WeekView() {
                   <span className="text-2xl font-semibold text-zinc-50 tabular-nums">{Number(key.slice(8))}</span>
                 </span>
                 <span className="mt-2 flex gap-1" aria-hidden="true">
-                  {activeHabits(state).map((h) => (
+                  {habitsOn(state, key).map((h) => (
                     <span key={h.id} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : "rgba(255,255,255,.1)" }} />
                   ))}
                 </span>
@@ -1752,8 +2000,9 @@ function MonthView() {
             <div>
               <p className="mb-2 text-sm text-zinc-400">Mudança em relação a {format(`${previous.month}-01`, { month: "long" })}, em pontos</p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-                {stats.habits.map((h, i) => {
-                  const text = change(h.percent, previous.habits[i].percent);
+                {stats.habits.map((h) => {
+                  const before = previous.habits.find((x) => x.id === h.id);
+                  const text = before ? change(h.percent, before.percent) : "novo";
                   return <div key={h.id} className="flex justify-between gap-2"><dt className="text-zinc-300">{h.label}</dt><dd className={`tabular-nums ${text.startsWith("+") ? "font-semibold text-[var(--ok)]" : "text-zinc-400"}`}>{text}</dd></div>;
                 })}
               </dl>
@@ -1784,12 +2033,22 @@ function SpendMeter({ spent, limit }) {
   );
 }
 
+/** Ícone de um card da tela Dinheiro, com a troca salva em "icons". */
+function useCardIcon() {
+  const { state, update } = usePlannerContext();
+  return (key, initial) => ({
+    icon: iconOf(state.icons[key] ?? initial),
+    onPickIcon: (name) => update((s) => ({ ...s, icons: { ...s.icons, [key]: name } })),
+  });
+}
+
 function SavingCard({ className = "" }) {
+  const cardIcon = useCardIcon();
   const { state, update, today } = usePlannerContext();
   const plan = savingPlan(state, today);
   const [draft, setDraft] = useState("");
   const save = (value) => update((s) => ({
-    ...s, money: [...s.money, { id: newId(), date: today, type: "save", origin: "pessoal", category: "Reserva", note: "Guardado", amount: value }],
+    ...s, money: [...s.money, { id: newId(), date: today, type: "save", origin: "pessoal", bank: "", category: s.categories.save[0].name, note: "Guardado", amount: value }],
   }));
   const submit = (e) => {
     e.preventDefault();
@@ -1798,7 +2057,7 @@ function SavingCard({ className = "" }) {
     setDraft("");
   };
   return (
-    <Card icon={PiggyBank} title={`Guardar ${money(state.targets.save)} em ${YEAR}`} className={className}>
+    <Card {...cardIcon("saving", "PiggyBank")} title={`Guardar ${money(state.targets.save)} em ${YEAR}`} className={className}>
       <Big value={money(plan.saved)}>{Math.round(percentOf(plan.saved, state.targets.save))}% da meta</Big>
       <Bar percent={percentOf(plan.saved, state.targets.save)} label="Dinheiro guardado" color={areaOf("dinheiro").color} />
       <p className="text-zinc-300">
@@ -1813,63 +2072,253 @@ function SavingCard({ className = "" }) {
   );
 }
 
-function IncomeCard({ company, month }) {
-  const { state, today } = usePlannerContext();
-  const now = moneyOf(state, month)[company.id];
-  const before = moneyOf(state, addMonths(month, -1))[company.id];
-  const target = state.targets[company.income];
+function SourceDialog({ source, onClose }) {
+  const { state, update } = usePlannerContext();
+  const used = source && state.money.some((m) => m.origin === source.id);
+  const save = (item) => update((s) => ({
+    ...s, sources: source ? s.sources.map((x) => (x.id === source.id ? { ...x, ...item } : x)) : [...s.sources, { ...item, id: newId(), archived: false }],
+  }));
+  return (
+    <ItemDialog title={source ? `Editar ${source.name}` : "Nova fonte de faturamento"}
+      subtitle={used ? "Se você excluir, os lançamentos dela continuam no histórico." : "Uma empresa, um cliente fixo, um aluguel recebido."}
+      item={source ?? { name: "", icon: "Store", color: Object.keys(COLORS)[state.sources.length % 10], target: 0 }}
+      taken={["Pessoal", ...state.sources.map((x) => x.name)]} onSave={save} deleteLabel="Excluir fonte"
+      onDelete={source && (() => update(removeFrom("sources", "origin", source.id)))} onClose={onClose}
+      fields={(draft, change) => (
+        <>
+          <Field label="Meta de faturamento por mês (R$)"><NumberInput value={draft.target} onChange={(target) => change({ target })} /></Field>
+          <div>
+            <p className="mb-2 text-sm text-zinc-400">Cor</p>
+            <div role="group" aria-label="Cor" className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {Object.entries(COLORS).map(([color, label]) => (
+                <button key={color} type="button" aria-label={label} title={label} aria-pressed={draft.color === color} onClick={() => change({ color })}
+                  className={`flex h-11 cursor-pointer items-center justify-center rounded-xl text-[#0a0a0a] ${ring}`} style={{ backgroundColor: color }}>
+                  {draft.color === color && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )} />
+  );
+}
+
+function CategoryDialog({ type, category, onSaved, onClose }) {
+  const { state, update } = usePlannerContext();
+  const names = state.categories[type].map((c) => c.name);
+  const listed = category && names.includes(category.name);
+  return (
+    <ItemDialog title={category ? `Editar ${category.name}` : "Nova categoria"}
+      subtitle={{ out: "Aparece nos lançamentos de saída.", in: "Aparece nos lançamentos de entrada.", save: "Aparece no que você guarda." }[type]}
+      item={category ?? { name: "", icon: "Star" }} taken={names} onClose={onClose}
+      onSave={(item) => { update(saveCategory(type, listed ? category.name : null, item)); onSaved?.(item.name); }}
+      onDelete={listed && names.length > 1 && (() => update(removeCategory(type, category.name)))} deleteLabel="Excluir categoria" />
+  );
+}
+
+function BankDialog({ bank, onSaved, onClose }) {
+  const { state, update } = usePlannerContext();
+  const save = (item) => {
+    const id = bank?.id ?? newId();
+    update((s) => ({ ...s, banks: bank ? s.banks.map((b) => (b.id === id ? { ...b, ...item } : b)) : [...s.banks, { ...item, id, archived: false }] }));
+    onSaved?.(id);
+  };
+  return (
+    <ItemDialog title={bank ? `Editar ${bank.name}` : "Novo banco"} subtitle="Só o nome. Não coloque número de conta nem senha."
+      item={bank ?? { name: "", icon: "Landmark" }} taken={state.banks.filter((b) => !b.archived).map((b) => b.name)} onSave={save} onClose={onClose}
+      onDelete={bank && (() => update(removeFrom("banks", "bank", bank.id)))} deleteLabel="Excluir banco" />
+  );
+}
+
+function IncomeCard({ source, month }) {
+  const { state, update, today } = usePlannerContext();
+  const [editing, setEditing] = useState(false);
+  const now = moneyOf(state, month).source(source.id);
+  const before = moneyOf(state, addMonths(month, -1)).source(source.id);
   const length = monthDays(month).length;
   const current = month === today.slice(0, 7);
   const projection = current ? (now.income / Number(today.slice(8))) * length : now.income;
-  const year = sum(state.money.filter((m) => m.type === "in" && m.origin === company.id && m.date.startsWith(month.slice(0, 4))).map((m) => m.amount));
+  const year = sum(state.money.filter((m) => m.type === "in" && m.origin === source.id && m.date.startsWith(month.slice(0, 4))).map((m) => m.amount));
   return (
-    <Card icon={areaOf(company.id).icon} title={`Faturamento ${company.label}`} subtitle={`Meta do mês: ${money(target)}`}>
-      <Big value={money(now.income)}>{Math.round(percentOf(now.income, target))}% da meta</Big>
-      <Bar percent={percentOf(now.income, target)} label={`Meta de faturamento ${company.label}`} color={areaOf(company.id).color} />
+    <Card icon={iconOf(source.icon)} title={`Faturamento ${source.name}`} subtitle={source.target ? `Meta do mês: ${money(source.target)}` : "Sem meta definida"}
+      onPickIcon={(icon) => update((s) => ({ ...s, sources: s.sources.map((x) => (x.id === source.id ? { ...x, icon } : x)) }))}
+      aside={<IconButton icon={Pencil} label={`Editar ou excluir ${source.name}`} onClick={() => setEditing(true)} className="-my-2 -mr-2" />}>
+      <Big value={money(now.income)}>{source.target > 0 && `${Math.round(percentOf(now.income, source.target))}% da meta`}</Big>
+      <Bar percent={percentOf(now.income, source.target)} label={`Meta de faturamento ${source.name}`} color={source.color} />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
         {[[current ? "No ritmo atual" : "Fechou em", projection], ["Mês anterior", before.income], ["Resultado do mês", now.income - now.spent], [`Em ${month.slice(0, 4)}`, year]].map(([label, value]) => (
           <div key={label}><dt className="text-zinc-400">{label}</dt><dd className="font-semibold text-zinc-100 tabular-nums">{money(value)}</dd></div>
         ))}
       </dl>
+      {editing && <SourceDialog source={source} onClose={() => setEditing(false)} />}
     </Card>
   );
 }
 
-function MoneyForm({ month }) {
-  const { update, today } = usePlannerContext();
+const NEW = "__novo";
+
+/** Serve para lançar e para corrigir: com "entry", altera o lançamento existente. */
+function MoneyForm({ month, entry, onDone }) {
+  const { state, update, today } = usePlannerContext();
   const defaultDate = today.startsWith(month) ? today : `${month}-01`;
-  const [draft, setDraft] = useState({ type: "out", origin: "pessoal", amount: "", category: "Casa", note: "", date: defaultDate });
+  const [draft, setDraft] = useState(() => entry ?? { type: "out", origin: "pessoal", bank: "", amount: "", category: state.categories.out[0].name, note: "", date: defaultDate });
+  const [creating, setCreating] = useState(null);
   const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
-  const setType = (type) => setDraft({ ...draft, type, category: CATEGORIES[type][0], origin: type === "save" ? "pessoal" : draft.origin });
+  const choose = (field) => (e) => (e.target.value === NEW ? setCreating(field) : set(field)(e));
+  const setType = (type) => type !== draft.type && setDraft({ ...draft, type, category: state.categories[type][0].name, origin: type === "save" ? "pessoal" : draft.origin });
+
+  // O valor atual aparece na lista mesmo que a fonte, a categoria ou o banco já tenham sido excluídos.
+  const categories = state.categories[draft.type].map((c) => c.name);
+  if (!categories.includes(draft.category)) categories.push(draft.category);
+  const origins = ["pessoal", ...activeSources(state).map((x) => x.id)];
+  if (!origins.includes(draft.origin)) origins.push(draft.origin);
+  const banks = state.banks.filter((b) => !b.archived || b.id === draft.bank);
+
   const submit = (e) => {
     e.preventDefault();
     if (!(Number(draft.amount) > 0) || !isDateKey(draft.date)) return;
-    update((s) => ({ ...s, money: [...s.money, { ...draft, id: newId(), amount: Number(draft.amount), note: draft.note.trim() }] }));
+    const saved = { ...draft, amount: Number(draft.amount), note: draft.note.trim() };
+    if (entry) {
+      update((s) => ({ ...s, money: s.money.map((m) => (m.id === entry.id ? saved : m)) }));
+      onDone();
+      return;
+    }
+    update((s) => ({ ...s, money: [...s.money, { ...saved, id: newId() }] }));
     setDraft({ ...draft, amount: "", note: "" });
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2">
-        {[["out", "Saiu"], ["in", "Entrou"], ["save", "Guardei"]].map(([type, label]) => (
-          <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => setType(type)}
-            className={`min-h-11 cursor-pointer rounded-xl text-sm font-semibold ${draft.type === type ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
-        ))}
+    <>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <div className="grid grid-cols-3 gap-2">
+          {Object.entries(ENTRY_TYPES).map(([type, label]) => (
+            <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => setType(type)}
+              className={`min-h-11 cursor-pointer rounded-xl text-sm font-semibold ${draft.type === type ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
+          ))}
+        </div>
+        <Field label="Valor (R$)"><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={draft.amount} onChange={set("amount")} placeholder="0,00" className={inputClass} /></Field>
+        <Field label="Categoria">
+          <select value={draft.category} onChange={choose("category")} className={inputClass}>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value={NEW}>+ Nova categoria…</option>
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="De quem">
+            <select disabled={draft.type === "save"} value={draft.origin} onChange={set("origin")} className={`${inputClass} disabled:opacity-50`}>
+              {origins.map((id) => <option key={id} value={id}>{originName(state, id)}</option>)}
+            </select>
+          </Field>
+          <Field label="Banco">
+            <select value={banks.some((b) => b.id === draft.bank) ? draft.bank : ""} onChange={choose("bank")} className={inputClass}>
+              <option value="">Não informar</option>
+              {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              <option value={NEW}>+ Novo banco…</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Descrição (opcional)"><input value={draft.note} onChange={set("note")} className={inputClass} /></Field>
+        <Field label="Data"><input required type="date" value={draft.date} onChange={set("date")} className={inputClass} /></Field>
+        <Button kind="main" type="submit">{entry ? "Salvar correção" : "Lançar"}</Button>
+      </form>
+      {creating === "category" && <CategoryDialog type={draft.type} onSaved={(category) => setDraft((d) => ({ ...d, category }))} onClose={() => setCreating(null)} />}
+      {creating === "bank" && <BankDialog onSaved={(bank) => setDraft((d) => ({ ...d, bank }))} onClose={() => setCreating(null)} />}
+    </>
+  );
+}
+
+function CategoryManager({ onClose }) {
+  const { state } = usePlannerContext();
+  const [open, setOpen] = useState(null);
+  return (
+    <Modal title="Categorias" subtitle="Toque em uma para renomear, trocar o ícone ou excluir." onClose={onClose}>
+      {[["out", "Saídas"], ["in", "Entradas"], ["save", "Guardado"]].map(([type, label]) => (
+        <section key={type}>
+          <h3 className="mb-2 text-sm text-zinc-400">{label}</h3>
+          <div className="flex flex-wrap gap-2">
+            {state.categories[type].map((category) => {
+              const Icon = iconOf(category.icon);
+              return <Button key={category.name} onClick={() => setOpen({ type, category })}><Icon className="h-4 w-4" aria-hidden="true" /> {category.name}</Button>;
+            })}
+            <Button aria-label={`Nova categoria em ${label}`} onClick={() => setOpen({ type })}><Plus className="h-4 w-4" aria-hidden="true" /> Nova</Button>
+          </div>
+        </section>
+      ))}
+      {open && <CategoryDialog {...open} onClose={() => setOpen(null)} />}
+    </Modal>
+  );
+}
+
+function BanksCard({ entries, className }) {
+  const { state } = usePlannerContext();
+  const cardIcon = useCardIcon();
+  const [open, setOpen] = useState(null);
+  const total = (id, type) => sum(entries.filter((m) => m.bank === id && m.type === type).map((m) => m.amount));
+  const banks = state.banks.filter((b) => !b.archived || entries.some((m) => m.bank === b.id));
+  return (
+    <Card {...cardIcon("banks", "Landmark")} title="Bancos" subtitle="Movimento lançado no mês" className={className}>
+      {banks.map((b) => {
+        const Icon = iconOf(b.icon);
+        const saved = total(b.id, "save");
+        return (
+          <div key={b.id} className="flex items-center gap-3">
+            <Icon className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-zinc-100">{b.name}</p>
+              <p className="text-sm text-zinc-400 tabular-nums">entrou {money(total(b.id, "in"))}, saiu {money(total(b.id, "out"))}{saved > 0 && `, guardado ${money(saved)}`}</p>
+            </div>
+            {!b.archived && <IconButton icon={Pencil} label={`Editar ou excluir ${b.name}`} onClick={() => setOpen({ bank: b })} />}
+          </div>
+        );
+      })}
+      {!banks.length && <p className="text-sm text-zinc-400">Cadastre os bancos que você usa para separar os lançamentos.</p>}
+      <Button className="mt-auto" onClick={() => setOpen({})}><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar banco</Button>
+      {open && <BankDialog {...open} onClose={() => setOpen(null)} />}
+    </Card>
+  );
+}
+
+function EntriesCard({ entries, month, className }) {
+  const { state, update } = usePlannerContext();
+  const cardIcon = useCardIcon();
+  const [editing, setEditing] = useState(null);
+  const sign = { in: "+", out: "−", save: "" };
+  return (
+    <Card {...cardIcon("entries", "FileText")} title="Lançamentos" subtitle={`${number(entries.length)} no mês`} className={className}>
+      <div className="-mr-2 max-h-[32rem] overflow-y-auto">
+        {[...entries].sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => {
+          const label = e.note || e.category;
+          return (
+            <div key={e.id} className="flex items-center gap-2 py-1 sm:gap-3">
+              <span className="w-6 shrink-0 text-sm text-zinc-400 tabular-nums">{e.date.slice(8)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-zinc-100">{label}</span>
+                <span className="block text-sm text-zinc-400">{[originName(state, e.origin), e.category, bankName(state, e.bank)].filter(Boolean).join(", ")}</span>
+                <span className={`block text-sm tabular-nums sm:hidden ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
+              </span>
+              <span className={`hidden text-sm tabular-nums sm:block ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
+              <span className="flex shrink-0">
+                <IconButton icon={Pencil} label={`Editar ${label}`} onClick={() => setEditing(e)} />
+                <IconButton icon={Trash2} label={`Excluir ${label}`} onClick={() => update((s) => ({ ...s, money: s.money.filter((x) => x.id !== e.id) }))} />
+              </span>
+            </div>
+          );
+        })}
+        {!entries.length && <p className="text-sm text-zinc-400">Nenhum lançamento neste mês.</p>}
       </div>
-      <Field label="Valor (R$)"><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={draft.amount} onChange={set("amount")} placeholder="0,00" className={inputClass} /></Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="De quem"><select disabled={draft.type === "save"} value={draft.origin} onChange={set("origin")} className={`${inputClass} disabled:opacity-50`}>{ORIGINS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></Field>
-        <Field label="Categoria"><select value={draft.category} onChange={set("category")} className={inputClass}>{CATEGORIES[draft.type].map((c) => <option key={c}>{c}</option>)}</select></Field>
-      </div>
-      <Field label="Descrição (opcional)"><input value={draft.note} onChange={set("note")} className={inputClass} /></Field>
-      <Field label="Data"><input required type="date" value={draft.date} onChange={set("date")} className={inputClass} /></Field>
-      <Button kind="main" type="submit">Lançar</Button>
-    </form>
+      {editing && (
+        <Modal title="Corrigir lançamento" onClose={() => setEditing(null)}>
+          <MoneyForm month={month} entry={editing} onDone={() => setEditing(null)} />
+        </Modal>
+      )}
+    </Card>
   );
 }
 
 function MoneyView() {
   const { state, update, today } = usePlannerContext();
+  const cardIcon = useCardIcon();
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [dialog, setDialog] = useState(null);
   const m = moneyOf(state, month);
   const outs = m.entries.filter((e) => e.type === "out");
   const totalOut = sum(outs.map((e) => e.amount));
@@ -1878,15 +2327,15 @@ function MoneyView() {
   const saved = Array.from({ length: 12 }, (_, i) => `${year}-${pad(i + 1)}`).map((k) => ({ month: k, value: moneyOf(state, k).saved }));
   const goal = state.targets.save / 12;
   const scale = Math.max(1, goal, ...saved.map((x) => x.value));
-  const sign = { in: "+", out: "−", save: "" };
+  const removed = state.sources.filter((x) => x.archived);
   return (
     <>
-      <PageTitle title="Dinheiro" subtitle="O que as empresas trazem, o que você gasta e o que fica guardado">
+      <PageTitle title="Dinheiro" subtitle="O que entra, o que você gasta e o que fica guardado">
         <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
       </PageTitle>
-      <Grid className="md:grid-cols-2 xl:grid-cols-6">
-        <SavingCard className="xl:col-span-3" />
-        <Card icon={BarChart3} title={`Guardado em ${year}, mês a mês`} subtitle={`Linha: ${money(goal)} por mês`} className="xl:col-span-3">
+      <Grid className="md:grid-cols-2">
+        <SavingCard />
+        <Card {...cardIcon("savedChart", "BarChart3")} title={`Guardado em ${year}, mês a mês`} subtitle={`Linha: ${money(goal)} por mês`}>
           <div className="mt-auto">
             <div className="relative grid h-40 grid-cols-12 items-end gap-1.5">
               {saved.map((x) => (
@@ -1900,33 +2349,54 @@ function MoneyView() {
             </div>
           </div>
         </Card>
-        {COMPANIES.map((c) => <div key={c.id} className="grid min-w-0 xl:col-span-2"><IncomeCard company={c} month={month} /></div>)}
-        <Card icon={Wallet} title="Gastos pessoais" subtitle={`Limite do mês: ${money(state.targets.spend)}`} className="md:col-span-2 xl:col-span-2"><Big value={money(m.spent)} /><SpendMeter spent={m.spent} limit={state.targets.spend} /></Card>
-        <Card icon={Plus} title="Novo lançamento" className="xl:col-span-2"><MoneyForm key={month} month={month} /></Card>
-        <Card icon={BarChart3} title="Para onde foi" subtitle="Empresas e pessoal" className="xl:col-span-2" ask={{ title: "Dinheiro", tip: "money", question: "Onde posso cortar gastos este mês sem travar as empresas?" }}>
-          {categories.map(([name, value]) => (
-            <div key={name}>
-              <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="text-zinc-100">{name}</span><span className="text-zinc-400 tabular-nums">{money(value)}</span></div>
-              <Bar percent={percentOf(value, totalOut)} label={name} color="var(--hi)" thin />
-            </div>
+      </Grid>
+
+      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Fontes de faturamento</h2>
+      <Grid className={trio}>
+        {activeSources(state).map((x) => <IncomeCard key={x.id} source={x} month={month} />)}
+        <motion.button type="button" variants={cardMotion} onClick={() => setDialog("source")}
+          className={`flex min-h-24 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 p-5 font-semibold text-zinc-100 transition-colors hover:border-[var(--hi)] ${ring}`}>
+          <Plus className="h-5 w-5" aria-hidden="true" /> Adicionar fonte
+        </motion.button>
+      </Grid>
+      {removed.length > 0 && (
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+          Excluídas, com histórico guardado:
+          {removed.map((x) => (
+            <Button key={x.id} onClick={() => update((s) => ({ ...s, sources: s.sources.map((y) => (y.id === x.id ? { ...y, archived: false } : y)) }))}>
+              <Undo2 className="h-4 w-4" aria-hidden="true" /> Restaurar {x.name}
+            </Button>
           ))}
+        </p>
+      )}
+
+      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Movimento do mês</h2>
+      <Grid className="md:grid-cols-2 xl:grid-cols-6">
+        <Card {...cardIcon("new", "Plus")} title="Novo lançamento" className="xl:col-span-2"><MoneyForm key={month} month={month} /></Card>
+        <EntriesCard entries={m.entries} month={month} className="xl:col-span-4" />
+        <Card {...cardIcon("spend", "Wallet")} title="Gastos pessoais" subtitle={`Limite do mês: ${money(state.targets.spend)}`} className="xl:col-span-2"><Big value={money(m.spent)} /><SpendMeter spent={m.spent} limit={state.targets.spend} /></Card>
+        <Card {...cardIcon("where", "BarChart3")} title="Para onde foi" className="xl:col-span-2" ask={{ title: "Dinheiro", tip: "money", question: "Onde posso cortar gastos este mês sem travar as empresas?" }}>
+          {categories.map(([name, value]) => {
+            const category = state.categories.out.find((c) => c.name === name);
+            const Icon = iconOf(category?.icon);
+            return (
+              <div key={name}>
+                <div className="mb-1.5 flex justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2 text-zinc-100"><Icon className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" /><span className="min-w-0 break-words">{name}</span></span>
+                  <span className="shrink-0 text-zinc-400 tabular-nums">{money(value)}</span>
+                </div>
+                <Bar percent={percentOf(value, totalOut)} label={name} color="var(--hi)" thin />
+              </div>
+            );
+          })}
           {!categories.length && <p className="text-sm text-zinc-400">Nenhum gasto lançado neste mês.</p>}
           {state.tips.money && <Tip id="money" />}
+          <Button className="mt-auto" onClick={() => setDialog("categories")}><Pencil className="h-4 w-4" aria-hidden="true" /> Editar categorias e ícones</Button>
         </Card>
-        <Card icon={FileText} title="Lançamentos" subtitle={`${number(m.entries.length)} no mês`} className="md:col-span-2 xl:col-span-2">
-          <div className="-mr-2 max-h-[26rem] overflow-y-auto">
-            {[...m.entries].sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => (
-              <div key={e.id} className="flex items-center gap-3 py-1">
-                <span className="w-6 shrink-0 text-sm text-zinc-400 tabular-nums">{e.date.slice(8)}</span>
-                <span className="min-w-0 flex-1"><span className="block break-words text-zinc-100">{e.note || e.category}</span><span className="text-sm text-zinc-400">{ORIGINS.find(([id]) => id === e.origin)[1]}, {e.category}</span></span>
-                <span className={`text-sm tabular-nums ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
-                <IconButton icon={Trash2} label={`Excluir ${e.note || e.category}`} onClick={() => update((s) => ({ ...s, money: s.money.filter((x) => x.id !== e.id) }))} />
-              </div>
-            ))}
-            {!m.entries.length && <p className="text-sm text-zinc-400">Nenhum lançamento neste mês.</p>}
-          </div>
-        </Card>
+        <BanksCard entries={m.entries} className="md:col-span-2 xl:col-span-2" />
       </Grid>
+      {dialog === "source" && <SourceDialog onClose={() => setDialog(null)} />}
+      {dialog === "categories" && <CategoryManager onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -1953,7 +2423,7 @@ function ReviewView() {
           <div className="grid grid-cols-2 gap-6">
             <Stat value={`${stats.average}%`} label="consistência média" />
             <Stat value={`${tasks.filter((t) => t.done).length}/${tasks.length}`} label="tarefas feitas" />
-            <Stat value={money(m.robotizz.income + m.dejavite.income)} label="faturados pelas empresas" />
+            <Stat value={money(m.earned)} label="faturados pelas empresas" />
             <Stat value={money(m.saved)} label="guardados" />
           </div>
           {scored.length > 0 && (
@@ -1995,6 +2465,73 @@ function ReviewView() {
 /* ========================================================================== */
 /* 11. Do seu jeito                                                           */
 /* ========================================================================== */
+
+function HabitDialog({ habit, onClose }) {
+  const { state, update, today } = usePlannerContext();
+  const save = (draft) => {
+    const item = { ...draft, target: positive(draft.target), step: positive(draft.step), unit: draft.unit.trim() };
+    update((s) => ({
+      ...s, habits: habit ? s.habits.map((h) => (h.id === habit.id ? { ...h, ...item } : h)) : [...s.habits, { ...item, id: `c-${newId()}`, since: today }],
+    }));
+  };
+  const remove = () => update((s) => {
+    const { [habit.id]: _, ...cards } = s.cards;
+    return { ...s, cards, habits: s.habits.filter((h) => h.id !== habit.id) };
+  });
+  return (
+    <ItemDialog title={habit ? `Editar ${habit.name}` : "Novo card"} subtitle="Aparece em Hoje e conta na sua consistência a partir da criação."
+      item={habit ?? { name: "", icon: "Star", area: "disciplina", kind: "check", unit: "", target: 1, step: 1 }}
+      taken={allHabits(state).map((h) => h.label)} onSave={save} onDelete={habit && remove} deleteLabel="Excluir card" onClose={onClose}
+      fields={(draft, change) => (
+        <>
+          {!habit && (
+            <div className="grid grid-cols-2 gap-2">
+              {[["check", "Marcar feito"], ["count", "Somar até a meta"]].map(([kind, label]) => (
+                <button key={kind} type="button" aria-pressed={draft.kind === kind} onClick={() => change(kind === "check" ? { kind, target: 1, step: 1 } : { kind, target: 30, step: 10 })}
+                  className={`min-h-11 cursor-pointer rounded-xl px-2 text-sm font-semibold ${draft.kind === kind ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
+              ))}
+            </div>
+          )}
+          {draft.kind === "count" && (
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Meta por dia"><NumberInput value={draft.target} onChange={(target) => change({ target })} /></Field>
+              <Field label="Cada toque"><NumberInput value={draft.step} onChange={(step) => change({ step })} /></Field>
+              <Field label="Unidade"><input value={draft.unit} maxLength={12} placeholder="min" onChange={(e) => change({ unit: e.target.value })} className={inputClass} /></Field>
+            </div>
+          )}
+          <Field label="Área"><AreaSelect value={draft.area} onChange={(e) => change({ area: e.target.value })} /></Field>
+        </>
+      )} />
+  );
+}
+
+function HabitsCard() {
+  const { state, update } = usePlannerContext();
+  const [open, setOpen] = useState(null);
+  return (
+    <Card title="Cards do dia" subtitle="Desligar um card não apaga os registros dele">
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {allHabits(state).map((h) => {
+          const on = state.cards[h.id] !== false;
+          return (
+            <div key={h.id} className="flex min-w-0 items-center gap-1">
+              <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-3 text-zinc-100"><h.icon className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden="true" /><span className="min-w-0 break-words">{h.label}</span></span>
+                <input type="checkbox" role="switch" className="peer sr-only" checked={on} onChange={() => update((s) => ({ ...s, cards: { ...s.cards, [h.id]: !on } }))} />
+                <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 rounded-full p-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${on ? "justify-end bg-[var(--ok)]" : "bg-white/15"}`}>
+                  <motion.span layout className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </label>
+              {h.custom && <IconButton icon={Pencil} label={`Editar ou excluir ${h.label}`} onClick={() => setOpen({ habit: h.custom })} />}
+            </div>
+          );
+        })}
+      </div>
+      <Button kind="main" className="mt-auto" onClick={() => setOpen({})}><Plus className="h-4 w-4" aria-hidden="true" /> Criar novo card</Button>
+      {open && <HabitDialog {...open} onClose={() => setOpen(null)} />}
+    </Card>
+  );
+}
 
 function AppCard() {
   const { desktop } = usePlannerContext();
@@ -2049,7 +2586,7 @@ function SettingsView() {
   const targets = [
     ["sleep", "Sono (horas por noite)"], ["water", "Água (ml por dia)"], ["workout", "Treinos por semana"], ["protein", "Proteína (g por dia)"],
     ["deep", "Foco profundo (min por dia)"], ["reading", "Leitura (páginas por dia)"], ["posts", "Robotizz: peças por semana"], ["leads", "Robotizz: leads por semana"],
-    ["visits", "Dejavite: visitas por semana"], ["quotes", "Dejavite: orçamentos por semana"], ["incomeRobotizz", "Robotizz: faturamento por mês (R$)"], ["incomeDejavite", "Dejavite: faturamento por mês (R$)"],
+    ["visits", "Dejavite: visitas por semana"], ["quotes", "Dejavite: orçamentos por semana"],
     ["save", "Guardar no ano (R$)"], ["spend", "Gastos pessoais por mês (R$)"],
   ];
   return (
@@ -2058,29 +2595,30 @@ function SettingsView() {
       <Grid className="lg:grid-cols-2">
         <Card title="Você">
           <Field label="Como quer ser chamado"><input value={state.name} onChange={(e) => update((s) => ({ ...s, name: e.target.value }))} placeholder="Seu nome" className={inputClass} /></Field>
-          <div className="grid grid-cols-2 gap-3">
+        </Card>
+        <Card title="Cores" subtitle="Escolha um tema ou monte as suas cores">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {Object.entries(THEMES).map(([id, theme]) => (
-              <button key={id} type="button" aria-pressed={state.theme === id} onClick={() => update((s) => ({ ...s, theme: id }))}
-                className={`cursor-pointer rounded-xl border p-4 text-left text-sm font-medium text-zinc-100 ${state.theme === id ? "border-[var(--hi)]" : "border-white/10 hover:border-white/25"} ${ring}`} style={{ backgroundColor: theme.bg }}>
-                <span className="mb-3 flex gap-2" aria-hidden="true">{[theme.card, theme.ok, theme.hi].map((c) => <span key={c} className="h-6 w-6 rounded-full border border-white/10" style={{ backgroundColor: c }} />)}</span>
+              <button key={id} type="button" aria-pressed={state.theme === id} onClick={() => update((s) => ({ ...s, theme: id, accent: null }))}
+                className={`cursor-pointer rounded-xl border p-3 text-left text-sm font-medium text-zinc-100 ${state.theme === id ? "border-[var(--hi)]" : "border-white/10 hover:border-white/25"} ${ring}`} style={{ backgroundColor: theme.bg }}>
+                <span className="mb-2 flex gap-1.5" aria-hidden="true">{[theme.card, theme.ok, theme.hi].map((c) => <span key={c} className="h-5 w-5 rounded-full border border-white/10" style={{ backgroundColor: c }} />)}</span>
                 {theme.label}
               </button>
             ))}
           </div>
-        </Card>
-        <Card title="Cards do dia" subtitle="Desligar um card não apaga os registros dele">
-          <div className="grid gap-x-4 sm:grid-cols-2">
-            {HABITS.map((h) => (
-              <label key={h.id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3">
-                <span className="flex items-center gap-3 text-zinc-100"><h.icon className="h-5 w-5 text-zinc-400" aria-hidden="true" />{h.label}</span>
-                <input type="checkbox" role="switch" className="peer sr-only" checked={state.cards[h.id]} onChange={() => update((s) => ({ ...s, cards: { ...s.cards, [h.id]: !s.cards[h.id] } }))} />
-                <span aria-hidden="true" className={`flex h-7 w-12 rounded-full p-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${state.cards[h.id] ? "justify-end bg-[var(--ok)]" : "bg-white/15"}`}>
-                  <motion.span layout className="h-5 w-5 rounded-full bg-white" />
-                </span>
-              </label>
+          <div className="grid grid-cols-2 gap-3">
+            {[["ok", "Cor do progresso"], ["hi", "Cor dos destaques"]].map(([key, label]) => (
+              <Field key={key} label={label}>
+                <input type="color" value={(state.accent ?? THEMES[state.theme])[key]} className={`h-11 w-full cursor-pointer rounded-xl border border-white/10 bg-[var(--bg)] p-1.5 ${ring}`}
+                  onChange={(e) => { const color = e.target.value; update((s) => ({ ...s, accent: { ok: THEMES[s.theme].ok, hi: THEMES[s.theme].hi, ...s.accent, [key]: color } })); }} />
+              </Field>
             ))}
           </div>
+          {state.accent
+            ? <Button onClick={() => update((s) => ({ ...s, accent: null }))}><Undo2 className="h-4 w-4" aria-hidden="true" /> Voltar às cores do tema</Button>
+            : <p className="text-sm text-zinc-400">Cores escuras demais são clareadas para o texto continuar legível.</p>}
         </Card>
+        <HabitsCard />
         <Card title="Alvos" subtitle="Valem para todos os dias, inclusive os passados">
           <div className="grid gap-4 sm:grid-cols-2">
             {targets.map(([key, label]) => <Field key={key} label={label}><NumberInput value={state.targets[key]} onChange={setTarget(key)} /></Field>)}
@@ -2092,7 +2630,7 @@ function SettingsView() {
             <Button kind="main" onClick={exportJson}><Download className="h-4 w-4" aria-hidden="true" /> Exportar JSON</Button>
             <Button onClick={() => fileInput.current.click()}><Upload className="h-4 w-4" aria-hidden="true" /> Importar JSON</Button>
             <ConfirmButton confirm="Apagar os registros?" onConfirm={() => replace(startFresh, "Registros apagados. As metas continuam.")}>Zerar registros</ConfirmButton>
-            <ConfirmButton confirm="Trocar pelo exemplo?" onConfirm={() => { const next = sampleState(); replace((s) => ({ ...next, name: s.name, theme: s.theme }), "Exemplo restaurado."); }}>Restaurar exemplo</ConfirmButton>
+            <ConfirmButton confirm="Trocar pelo exemplo?" onConfirm={() => { const next = sampleState(); replace((s) => ({ ...next, ...Object.fromEntries(["name", "theme", "accent", "icons", "habits", "cards", "sources", "categories", "banks"].map((k) => [k, s[k]])) }), "Exemplo restaurado."); }}>Restaurar exemplo</ConfirmButton>
           </div>
           <input ref={fileInput} type="file" accept=".json,application/json" onChange={importJson} className="hidden" aria-label="Arquivo do planner" />
           <div role="status" className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-zinc-300">
@@ -2321,7 +2859,7 @@ export default function App() {
   const desktop = useDesktop(go);
   const date = picked ?? today;
   const setDate = (key) => setPicked(key >= today ? null : key);
-  const theme = THEMES[state.theme];
+  const theme = paletteOf(state);
   const Screen = SCREENS[view];
 
   return (

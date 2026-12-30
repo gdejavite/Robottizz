@@ -573,6 +573,78 @@ function usePlanner() {
 }
 
 /** A data de hoje, atualizada também quando a página fica aberta até o dia seguinte. */
+/** Ícone do app instalado: anel de progresso com um "feito" no centro. */
+function drawAppIcon() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const c = canvas.getContext("2d");
+  const stroke = (color, width, path) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    path();
+    c.stroke();
+  };
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.fillStyle = "#1a1a1a";
+  c.beginPath();
+  c.roundRect(24, 24, 208, 208, 48);
+  c.fill();
+  stroke("#3a3a3a", 18, () => c.arc(128, 128, 66, 0, Math.PI * 2));
+  stroke("#22c55e", 18, () => c.arc(128, 128, 66, -Math.PI / 2, Math.PI));
+  stroke("#ffffff", 16, () => { c.moveTo(102, 130); c.lineTo(121, 149); c.lineTo(156, 110); });
+  return canvas.toDataURL("image/png");
+}
+
+/** Precisa ser sempre igual: opções diferentes recarregam a janela. */
+const WINDOW_OPTIONS = { width: 1320, height: 880, minWidth: 380, minHeight: 600, backgroundColor: "#0a0a0a" };
+
+/**
+ * Integração com o app do Claude para computador. Não pede nenhuma permissão.
+ * Fora da janela do app só existe "install"; em outros lugares, nada.
+ */
+function useDesktop(go) {
+  const [desktop, setDesktop] = useState(null);
+  const [install, setInstall] = useState("unavailable");
+  const goRef = useRef(go);
+  useEffect(() => { goRef.current = go; });
+  useEffect(() => {
+    if (!isHosted()) return undefined;
+    let active = true;
+    (async () => {
+      const api = await window.claude.use("desktop");
+      if (!active || !api) return;
+      setDesktop(api);
+      if (api.window) {
+        api.app.dock.setIcon(drawAppIcon()).catch(() => {});
+        api.Menu.setApplicationMenu([
+          { role: "editMenu" },
+          { label: "Ir", submenu: VIEWS.map((v, i) => ({ label: v.label, accelerator: `CmdOrCtrl+${i + 1}`, click: () => goRef.current(v.id) })) },
+          { role: "windowMenu" },
+        ]).catch(() => {});
+        api.window.setOptions(WINDOW_OPTIONS).catch(() => {});
+      }
+      const state = await api.install.state();
+      if (active) setInstall(state);
+    })().catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const run = async () => {
+    try {
+      const result = await (install === "installed" ? desktop.install.open() : desktop.install.request());
+      if (result === "installed") setInstall("installed");
+      return result;
+    } catch {
+      return "failed";
+    }
+  };
+  const inApp = Boolean(desktop?.window) && install === "installed";
+  const canOpen = install === "installed" && !inApp && Boolean(desktop?.install.open);
+  return { action: install === "available" ? "install" : canOpen ? "open" : null, inApp, run };
+}
+
 function useToday() {
   const [today, setToday] = useState(() => toKey(new Date()));
   useEffect(() => {
@@ -1924,6 +1996,25 @@ function ReviewView() {
 /* 11. Do seu jeito                                                           */
 /* ========================================================================== */
 
+function AppCard() {
+  const { desktop } = usePlannerContext();
+  const [note, setNote] = useState("");
+  const click = async () => {
+    const result = await desktop.run();
+    setNote(result === "failed" || result === "unavailable" ? "Não deu certo por aqui. Use o menu do planner no app do Claude e escolha Install as app." : "");
+  };
+  return (
+    <Card title="App no computador" subtitle="Janela e ícone próprios, com os mesmos dados">
+      {desktop.action && (
+        <Button kind="main" onClick={click}><Download className="h-4 w-4" aria-hidden="true" /> {desktop.action === "open" ? "Abrir o app" : "Instalar como app"}</Button>
+      )}
+      {!desktop.action && !desktop.inApp && <p className="text-zinc-300">Para instalar, abra este planner no app do Claude para Mac ou Windows e volte a esta tela.</p>}
+      <p className="text-sm text-zinc-400">No app, os atalhos ⌘1 a ⌘7 (Mac) trocam de tela.</p>
+      <p role="status" className="text-sm text-zinc-300">{note}</p>
+    </Card>
+  );
+}
+
 function SettingsView() {
   const { state, update } = usePlannerContext();
   const [message, setMessage] = useState("");
@@ -1995,6 +2086,7 @@ function SettingsView() {
             {targets.map(([key, label]) => <Field key={key} label={label}><NumberInput value={state.targets[key]} onChange={setTarget(key)} /></Field>)}
           </div>
         </Card>
+        <AppCard />
         <Card title="Seus dados" subtitle="Exporte de vez em quando para ter uma cópia sua">
           <div className="grid gap-3 sm:grid-cols-2">
             <Button kind="main" onClick={exportJson}><Download className="h-4 w-4" aria-hidden="true" /> Exportar JSON</Button>
@@ -2226,6 +2318,7 @@ export default function App() {
     setArea(nextArea);
     window.scrollTo(0, 0);
   };
+  const desktop = useDesktop(go);
   const date = picked ?? today;
   const setDate = (key) => setPicked(key >= today ? null : key);
   const theme = THEMES[state.theme];
@@ -2233,7 +2326,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Planner.Provider value={{ state, update, today, date, setDate, area, go, ask: setTopic }}>
+      <Planner.Provider value={{ state, update, today, date, setDate, area, go, desktop, ask: setTopic }}>
         <div className="min-h-dvh bg-[var(--bg)] font-sans text-zinc-100 antialiased"
           style={{ "--bg": theme.bg, "--card": theme.card, "--ok": theme.ok, "--hi": theme.hi }}>
           {sync === "loading" ? <LoadingScreen onSkip={useOnlyHere} /> : (

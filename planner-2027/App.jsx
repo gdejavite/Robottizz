@@ -6,8 +6,9 @@ import {
   AlertTriangle, Baby, Ban, Banknote, BarChart3, Bike, BookOpen, Bot, Brain, Briefcase, Building2, CalendarDays, Car, Check,
   ChevronDown, ChevronLeft, ChevronRight, Coffee, Coins, CreditCard, Crosshair, Dog, Download, Droplet, Dumbbell, FileText,
   Flame, Fuel, Gamepad2, Gift, GraduationCap, Grid3x3, Hammer, Handshake, HardHat, HeartPulse, House, Landmark, Laptop, Leaf,
-  Megaphone, Minus, Moon, Music, Package, Pencil, PiggyBank, Pill, Plane, Play, Plus, Receipt, ShoppingCart, SlidersHorizontal,
-  Smartphone, Smile, Sparkles, Star, Store, Sun, Target, Timer, Trash2, TrendingUp, Undo2, Upload, Users, Utensils, Wallet, Wrench, X,
+  Megaphone, Menu, Minus, Moon, Music, Package, Pencil, PiggyBank, Pill, Plane, Play, Plus, Receipt, ShoppingCart,
+  SlidersHorizontal, Smartphone, Smile, Star, Store, Sun, Target, Timer, Trash2, TrendingUp, Undo2, Upload, Users, Utensils,
+  Wallet, Wrench, X,
 } from "lucide-react";
 
 /* ========================================================================== */
@@ -19,22 +20,22 @@ const STORAGE_KEY = "planner-2027-v2";
 const OLD_STORAGE_KEY = "planner-2027";
 
 const VIEWS = [
-  { id: "hoje", label: "Hoje", short: "Hoje", icon: Sun },
-  { id: "metas", label: "Metas 2027", short: "Metas", icon: Target },
-  { id: "semana", label: "Semana", short: "Semana", icon: CalendarDays },
+  { id: "hoje", label: "Hoje", short: "Hoje", icon: Sun, tab: true },
+  { id: "metas", label: "Metas 2027", short: "Metas", icon: Target, tab: true },
+  { id: "semana", label: "Semana", short: "Semana", icon: CalendarDays, tab: true },
   { id: "mes", label: "Mês", short: "Mês", icon: Grid3x3 },
-  { id: "dinheiro", label: "Dinheiro", short: "Dinheiro", icon: BarChart3 },
+  { id: "dinheiro", label: "Dinheiro", short: "Dinheiro", icon: BarChart3, tab: true },
   { id: "revisao", label: "Revisão do mês", short: "Revisão", icon: FileText },
-  { id: "ajustes", label: "Do seu jeito", short: "Ajustes", icon: SlidersHorizontal },
+  { id: "ajustes", label: "Ajustes", short: "Ajustes", icon: SlidersHorizontal },
 ];
 
 const AREAS = [
-  { id: "corpo", label: "Corpo", icon: HeartPulse, color: "#22c55e" },
-  { id: "dinheiro", label: "Dinheiro", icon: Wallet, color: "#fbbf24" },
-  { id: "robotizz", label: "Robotizz", icon: Bot, color: "#38bdf8" },
-  { id: "dejavite", label: "Dejavite", icon: HardHat, color: "#ff6a4a" },
-  { id: "disciplina", label: "Disciplina", icon: Crosshair, color: "#c084fc" },
-  { id: "aprender", label: "Aprender", icon: GraduationCap, color: "#f472b6" },
+  { id: "corpo", label: "Corpo", icon: HeartPulse, color: "#2f9e6b" },
+  { id: "dinheiro", label: "Dinheiro", icon: Wallet, color: "#c98a12" },
+  { id: "robotizz", label: "Robotizz", icon: Bot, color: "#3a80c1" },
+  { id: "dejavite", label: "Dejavite", icon: HardHat, color: "#d9532c" },
+  { id: "disciplina", label: "Disciplina", icon: Crosshair, color: "#8467b8" },
+  { id: "aprender", label: "Aprender", icon: GraduationCap, color: "#c2557e" },
 ];
 const areaOf = (id) => AREAS.find((a) => a.id === id) ?? AREAS[0];
 
@@ -72,6 +73,9 @@ const COLORS = {
 };
 
 const THEMES = {
+  folhinha: { label: "Folhinha", light: true, bg: "#ffffff", card: "#ffffff", ok: "#161616", hi: "#cf1f28" },
+  noturna: { label: "Folhinha à noite", bg: "#111111", card: "#1a1a1a", ok: "#f4f4f4", hi: "#ff5d52" },
+  papel: { label: "Papel azul", light: true, bg: "#eef2f6", card: "#ffffff", ok: "#17406d", hi: "#b8451f" },
   verde: { label: "Verde e roxo", bg: "#0a0a0a", card: "#1a1a1a", ok: "#22c55e", hi: "#c084fc" },
   azul: { label: "Azul noturno", bg: "#03060f", card: "#0a1330", ok: "#6aaefc", hi: "#93c5fd" },
   preto: { label: "Preto puro", bg: "#000000", card: "#0f0f10", ok: "#e4e4e7", hi: "#a1a1aa" },
@@ -83,23 +87,34 @@ const THEMES = {
   vinho: { label: "Vinho", bg: "#12060b", card: "#240f18", ok: "#fb7185", hi: "#fdba74" },
 };
 
-/** Clareia uma cor até ficar legível sobre o fundo dos cards (contraste 4,5). */
-function readable(hex, background) {
-  const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const light = (rgb) => sum(rgb.map((v, i) => {
-    const c = v / 255;
-    return (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
-  }));
-  const base = light(parse(background));
-  let rgb = parse(hex);
-  while ((light(rgb) + 0.05) / (base + 0.05) < 4.5) rgb = rgb.map((v) => Math.min(255, v + 8));
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminance = (rgb) => sum(rgb.map((v, i) => {
+  const c = v / 255;
+  return (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i];
+}));
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+/** Clareia (tema escuro) ou escurece (tema claro) uma cor até ficar legível como texto. */
+function readable(hex, theme) {
+  const ground = luminance(channels(theme.bg));
+  let rgb = channels(hex);
+  while (contrast(luminance(rgb), ground) < 4.6) rgb = rgb.map((v) => (theme.light ? Math.max(0, v - 6) : Math.min(255, v + 6)));
   return `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
-const paletteOf = (state) => {
+/** Cores do tema como variáveis CSS: tinta, texto secundário, linhas e fundos derivam da tinta. */
+function paletteOf(state) {
   const theme = THEMES[state.theme];
   const accent = state.accent ?? theme;
-  return { ...theme, ok: readable(accent.ok, theme.card), hi: readable(accent.hi, theme.card) };
-};
+  const [ok, hi] = [readable(accent.ok, theme), readable(accent.hi, theme)];
+  const ink = theme.light ? "#161616" : "#f4f4f5";
+  const tint = (n) => `color-mix(in srgb, ${ink} ${n}%, transparent)`;
+  return {
+    colorScheme: theme.light ? "light" : "dark",
+    "--bg": theme.bg, "--card": theme.card, "--ok": ok, "--hi": hi, "--ink": ink,
+    "--on": luminance(channels(ok)) > 0.18 ? "#111111" : "#ffffff",
+    "--mute": theme.light ? "#5b5b5b" : "#a8a8ae", "--warn": theme.light ? "#b3201a" : "#fca5a5",
+    "--wash": tint(5), "--line": tint(13), "--edge": tint(32),
+  };
+}
 
 /** Indicadores semanais das empresas. A chave também é o nome do alvo em "targets". */
 const COMPANIES = [
@@ -198,9 +213,10 @@ const EMPTY_DAY = { bed: "", wake: "", water: [], protein: [], deep: [], reading
 const DEFAULTS = {
   sample: false,
   name: "Gabriel",
-  theme: "verde",
+  theme: "folhinha",
+  look: 2,
   cards: Object.fromEntries(HABITS.map((h) => [h.id, true])),
-  targets: { sleep: 7.5, water: 3000, workout: 5, protein: 150, deep: 180, reading: 20, posts: 3, leads: 10, visits: 8, quotes: 10, save: 30000, spend: 6000 },
+  targets: { sleep: 7.5, water: 3000, workout: 5, protein: 150, deep: 180, reading: 20, posts: 3, leads: 10, visits: 8, quotes: 10, save: 30000, saveStart: 0, spend: 6000 },
   accent: null,
   icons: {},
   habits: [],
@@ -256,12 +272,25 @@ const soberStreak = (state, key) => {
 const countsForYear = (today) => (key) =>
   Number(today.slice(0, 4)) < YEAR || key.startsWith(String(YEAR));
 
-const goalValue = (state, goal, today) =>
-  goal.auto ? (autoSources(state)[goal.auto]?.read(state, countsForYear(today)) ?? goal.current) : goal.current;
-const goalPercent = (state, goal, today) => percentOf(goalValue(state, goal, today), goal.target);
+/** Nas metas automáticas, os registros somam a partir do ponto de partida. */
+const goalValue = (state, goal, today) => {
+  const source = goal.auto && autoSources(state)[goal.auto];
+  return source ? goal.start + source.read(state, countsForYear(today)) : goal.current;
+};
+/** Quanto do caminho entre a partida e o destino já foi feito. Vale para subir (guardar) e para descer (perder peso). */
+const goalPercent = (state, goal, today) => {
+  const distance = goal.target - goal.start;
+  return distance ? clamp(((goalValue(state, goal, today) - goal.start) / distance) * 100) : 0;
+};
+/** Arredonda para baixo: 100% só aparece com a meta batida. */
+const wholePercent = (n) => Math.floor(n + 1e-6);
+const isMoney = (unit) => /^(r\$|reais|real)$/i.test(unit.trim());
+const goalAmount = (goal, n) => (isMoney(goal.unit) ? money(n) : `${number(n, 1)} ${goal.unit}`.trim());
+const goalSummary = (state, goal, today) =>
+  `partida ${goalAmount(goal, goal.start)}, hoje ${goalAmount(goal, goalValue(state, goal, today))}, destino ${goalAmount(goal, goal.target)}`;
 const areaPercent = (state, area, today) => {
   const goals = state.goals.filter((g) => g.area === area);
-  return goals.length ? Math.round(sum(goals.map((g) => goalPercent(state, g, today))) / goals.length) : 0;
+  return goals.length ? wholePercent(sum(goals.map((g) => goalPercent(state, g, today))) / goals.length) : 0;
 };
 
 /** Totais do mês. O limite de gastos vale só para o lado pessoal. */
@@ -294,23 +323,28 @@ const saveCategory = (type, before, item) => (s) => ({
 });
 const removeCategory = (type, name) => (s) => ({ ...s, categories: { ...s.categories, [type]: s.categories[type].filter((c) => c.name !== name) } });
 
-/** Ritmo semanal necessário para fechar uma meta até 31 de dezembro. */
+/** Quanto falta e o ritmo semanal para fechar a meta até 31 de dezembro. */
 const goalPace = (state, goal, today) => {
-  const left = goal.target - goalValue(state, goal, today);
-  if (goal.target <= 0) return "";
-  if (left <= 0) return "meta batida";
+  if (goal.target === goal.start) return "A partida e o destino estão iguais. Ajuste um dos dois.";
+  const direction = Math.sign(goal.target - goal.start);
+  const value = goalValue(state, goal, today);
+  const left = (goal.target - value) * direction;
+  if (left <= 0) return "Meta batida.";
+  const back = (goal.start - value) * direction;
   const start = today < `${YEAR}-01-01` ? `${YEAR}-01-01` : today;
   const weeks = Math.max(1, (diffDays(start, `${YEAR}-12-31`) + 1) / 7);
   const pace = left / weeks;
-  return `ritmo: ${number(pace, pace < 10 ? 1 : 0)} por semana`;
+  const rhythm = isMoney(goal.unit) ? money(pace) : number(pace, pace < 1 ? 2 : pace < 10 ? 1 : 0);
+  return `${back > 0 ? `${goalAmount(goal, back)} atrás da partida. ` : ""}${left === 1 ? "Falta" : "Faltam"} ${goalAmount(goal, left)}, ${rhythm} por semana.`;
 };
 
 /** Meta de dinheiro guardado e quanto falta por mês até dezembro. */
 const savingPlan = (state, today) => {
-  const saved = AUTO_SOURCES.save.read(state, countsForYear(today));
-  const left = Math.max(0, state.targets.save - saved);
+  const { save, saveStart } = state.targets;
+  const have = saveStart + AUTO_SOURCES.save.read(state, countsForYear(today));
+  const left = Math.max(0, save - have);
   const months = today < `${YEAR}-01-01` ? 12 : today > `${YEAR}-12-31` ? 0 : 13 - Number(today.slice(5, 7));
-  return { saved, left, months, perMonth: months ? left / months : left };
+  return { have, left, months, perMonth: months ? left / months : left, percent: wholePercent(percentOf(have - saveStart, save - saveStart)) };
 };
 
 const monthStats = (state, month, today) => {
@@ -387,7 +421,9 @@ function normalize(raw) {
     categories,
     banks: list(s.banks).filter((b) => text(b.id) && text(b.name).trim()).map((b) => ({ id: b.id, name: b.name, icon: iconName(b.icon, "Landmark"), archived: b.archived === true })),
     name: text(s.name),
-    theme: Object.hasOwn(THEMES, s.theme) ? s.theme : "verde",
+    // O visual novo substitui uma vez o tema padrão antigo; quem tinha escolhido outro continua com ele.
+    theme: Object.hasOwn(THEMES, s.theme) && (s.look === 2 || s.theme !== "verde" || s.accent) ? s.theme : "folhinha",
+    look: 2,
     cards,
     targets,
     days: Object.fromEntries(
@@ -405,10 +441,12 @@ function normalize(raw) {
     tasks: list(s.tasks).filter((t) => isDateKey(t.date)).map((t) => ({
       id: text(t.id) || newId(), date: t.date, time: text(t.time), title: text(t.title), area: areaId(t.area), done: t.done === true, goal: text(t.goal),
     })),
-    goals: list(s.goals).map((g) => ({
-      id: text(g.id) || newId(), area: areaId(g.area), title: text(g.title), unit: text(g.unit),
-      current: amount(g.current), target: amount(g.target), auto: autoKey(g.auto),
-    })),
+    goals: list(s.goals).map((g) => {
+      const [current, target, auto] = [amount(g.current), amount(g.target), autoKey(g.auto)];
+      // Metas antigas não tinham partida. Valor atual acima do destino indica meta de reduzir, como peso.
+      const start = g.start === undefined ? (!auto && target > 0 && current > target ? current : 0) : amount(g.start);
+      return { id: text(g.id) || newId(), area: areaId(g.area), title: text(g.title), unit: text(g.unit), start, current, target, auto };
+    }),
     money: list(s.money).filter((m) => isDateKey(m.date)).map((m) => ({
       id: text(m.id) || newId(), date: m.date, type: Object.hasOwn(ENTRY_TYPES, m.type) ? m.type : "out",
       origin: text(m.origin) || "pessoal", bank: text(m.bank),
@@ -467,9 +505,9 @@ function sampleState() {
 
   state.goals = [
     ["corpo", "Treinar 220 vezes no ano", 220, "treinos", "workout"],
-    ["corpo", "Supino com 100 kg", 100, "kg", "", 70],
+    ["corpo", "Supino com 100 kg", 100, "kg", "", 70, 60],
     ["dinheiro", "Guardar R$ 30.000", 30000, "reais", "save"],
-    ["dinheiro", "Reserva de 6 meses", 6, "meses", "", 2],
+    ["dinheiro", "Quitar o financiamento do carro", 0, "R$", "", 14000, 18000],
     ["robotizz", "Publicar 150 peças", 150, "peças", "posts"],
     ["robotizz", "Registrar 500 leads", 500, "leads", "leads"],
     ["dejavite", "Fazer 400 visitas técnicas", 400, "visitas", "visits"],
@@ -478,7 +516,7 @@ function sampleState() {
     ["disciplina", "Planejar a semana todo domingo", 52, "domingos", "", 9],
     ["aprender", "Ler 5.000 páginas", 5000, "páginas", "reading"],
     ["aprender", "Concluir 4 cursos", 4, "cursos", "", 1],
-  ].map(([area, title, target, unit, auto, current = 0], i) => ({ id: `g${i}`, area, title, target, unit, auto, current }));
+  ].map(([area, title, target, unit, auto, current = 0, start = 0], i) => ({ id: `g${i}`, area, title, start, current, target, unit, auto }));
 
   const entries = [
     [2, "in", "robotizz", "Assinaturas", "Repasse das assinaturas", 1400], [3, "out", "pessoal", "Casa", "Aluguel", 1900],
@@ -520,7 +558,7 @@ function migrateOldPlanner() {
     ...base,
     targets: { ...base.targets, ...(spend > 0 ? { spend } : {}) },
     goals: [
-      ...typed.map((title) => ({ id: newId(), area: "disciplina", title, current: 0, target: 100, unit: "%", auto: "" })),
+      ...typed.map((title) => ({ id: newId(), area: "disciplina", title, start: 0, current: 0, target: 100, unit: "%", auto: "" })),
       ...base.goals,
     ],
   };
@@ -703,28 +741,23 @@ function usePlanner() {
 }
 
 /** A data de hoje, atualizada também quando a página fica aberta até o dia seguinte. */
-/** Ícone do app instalado: anel de progresso com um "feito" no centro. */
+/** Ícone do app instalado: uma folha de calendário. */
 function drawAppIcon() {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
   const c = canvas.getContext("2d");
-  const stroke = (color, width, path) => {
-    c.strokeStyle = color;
-    c.lineWidth = width;
-    c.beginPath();
-    path();
-    c.stroke();
-  };
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  c.fillStyle = "#1a1a1a";
   c.beginPath();
-  c.roundRect(24, 24, 208, 208, 48);
-  c.fill();
-  stroke("#3a3a3a", 18, () => c.arc(128, 128, 66, 0, Math.PI * 2));
-  stroke("#22c55e", 18, () => c.arc(128, 128, 66, -Math.PI / 2, Math.PI));
-  stroke("#ffffff", 16, () => { c.moveTo(102, 130); c.lineTo(121, 149); c.lineTo(156, 110); });
+  c.roundRect(24, 24, 208, 208, 44);
+  c.clip();
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, 256, 256);
+  c.fillStyle = "#cf1f28";
+  c.fillRect(0, 0, 256, 78);
+  c.fillStyle = "#161616";
+  c.font = `800 124px ${FONT}`;
+  c.textAlign = "center";
+  c.fillText("27", 128, 204);
   return canvas.toDataURL("image/png");
 }
 
@@ -874,7 +907,7 @@ function buildContext(state, today) {
     const d = dayOf(state, k);
     return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}${state.habits.map((h) => `; ${h.name} ${h.kind === "check" ? (sum(d.extra[h.id]) ? "sim" : "não") : `${sum(d.extra[h.id])} ${h.unit}`}`).join("")}.`;
   });
-  const goals = state.goals.map((g) => `${areaOf(g.area).label}: ${g.title} (${number(goalValue(state, g, today))} de ${number(g.target)} ${g.unit})`);
+  const goals = state.goals.map((g) => `${areaOf(g.area).label}: ${g.title} (${goalSummary(state, g, today)})`);
   const week = weekOf(today);
   const tasks = state.tasks.filter((x) => x.date >= week[0] && x.date <= addDays(week[6], 7))
     .map((x) => `${x.date} ${x.time || "sem hora"} ${x.title} [${x.area}]${x.done ? " (feito)" : ""}`);
@@ -886,7 +919,7 @@ function buildContext(state, today) {
     `Metas de ${YEAR}:\n${goals.join("\n") || "nenhuma"}`,
     `Agenda:\n${tasks.join("\n") || "vazia"}`,
     `Alvos semanais das empresas: ${t.posts} peças e ${t.leads} leads na Robotizz; ${t.visits} visitas e ${t.quotes} orçamentos na Dejavite.`,
-    `Dinheiro em ${month}: ${activeSources(state).map((x) => `${x.name} faturou ${money(m.source(x.id).income)} (meta ${money(x.target)}) e gastou ${money(m.source(x.id).spent)}`).join("; ") || "nenhuma fonte de faturamento cadastrada"}; gastos pessoais ${money(m.spent)} (limite ${money(t.spend)}); guardado no mês ${money(m.saved)}. Meta de guardar no ano: ${money(t.save)}.`,
+    `Dinheiro em ${month}: ${activeSources(state).map((x) => `${x.name} faturou ${money(m.source(x.id).income)} (meta ${money(x.target)}) e gastou ${money(m.source(x.id).spent)}`).join("; ") || "nenhuma fonte de faturamento cadastrada"}; gastos pessoais ${money(m.spent)} (limite ${money(t.spend)}); guardado no mês ${money(m.saved)}. Reserva: partida ${money(t.saveStart)}, meta ${money(t.save)}.`,
   ].join("\n\n");
 }
 
@@ -897,43 +930,45 @@ function buildContext(state, today) {
 const Planner = createContext(null);
 const usePlannerContext = () => useContext(Planner);
 
+const FONT = '"Archivo Variable", Archivo, "Helvetica Neue", Arial, sans-serif';
+/** Letra larga e pesada dos títulos e números, como em folhinha de parede. */
+const display = "font-extrabold tracking-tight [font-stretch:112%]";
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--hi)]";
-const inputClass = `w-full min-w-0 rounded-xl border border-white/10 bg-[var(--bg)] px-3 py-2.5 text-base text-zinc-100 [color-scheme:dark] placeholder:text-zinc-500 hover:border-white/20 ${ring}`;
-const gridMotion = { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } };
-const cardMotion = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
-
+const inputClass = `min-h-12 w-full min-w-0 rounded-md border border-[var(--edge)] bg-[var(--bg)] px-3 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--mute)] hover:border-[var(--mute)] ${ring}`;
 /** Até três colunas; um último card sozinho ocupa a linha inteira. */
 const trio = "md:grid-cols-2 xl:grid-cols-3 md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*:last-child:nth-child(3n+1)]:col-span-3";
 
 function Grid({ className = "", children }) {
+  return <div className={`grid gap-x-8 gap-y-10 xl:gap-x-10 ${className}`}>{children}</div>;
+}
+
+/** Título de seção, com espaço para uma ação à direita. */
+function Section({ title, children }) {
   return (
-    <motion.div variants={gridMotion} initial="hidden" animate="visible" className={`grid gap-4 sm:gap-5 ${className}`}>
+    <div className="mt-16 mb-6 flex flex-wrap items-end justify-between gap-3">
+      <h2 className={`text-2xl text-[var(--ink)] sm:text-3xl ${display}`}>{title}</h2>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
 function Card({ icon: Icon, onPickIcon, title, subtitle, ask, aside, className = "", children }) {
   const [picking, setPicking] = useState(false);
   return (
-    <motion.section
-      variants={cardMotion}
-      whileHover={{ y: -3, transition: { duration: 0.2 } }}
-      className={`flex min-w-0 flex-col gap-5 rounded-2xl border border-white/5 bg-[var(--card)] p-5 transition-colors hover:border-white/15 sm:p-6 ${className}`}
-    >
+    <section className={`flex min-w-0 flex-col gap-5 border-t-2 border-[var(--ink)] pt-4 ${className}`}>
       {title && (
         <header className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            {Icon && !onPickIcon && <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hi)]" aria-hidden="true" />}
+            {Icon && !onPickIcon && <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
             {onPickIcon && (
               <button type="button" aria-label={`Trocar o ícone de ${title}`} title="Trocar o ícone" onClick={() => setPicking(true)}
-                className={`-my-2 -ml-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/5 text-[var(--hi)] transition-colors hover:bg-white/10 ${ring}`}>
+                className={`-my-1 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--line)] text-[var(--ink)] transition-colors hover:bg-[var(--line)] ${ring}`}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
             <div className="min-w-0">
-              <h2 className="text-base font-semibold text-zinc-50">{title}</h2>
-              {subtitle && <p className="mt-0.5 text-sm text-zinc-400">{subtitle}</p>}
+              <h3 className="text-lg leading-tight font-bold text-[var(--ink)]">{title}</h3>
+              {subtitle && <p className="mt-0.5 text-sm text-[var(--mute)]">{subtitle}</p>}
             </div>
           </div>
           {ask ? <AskButton topic={ask} /> : aside}
@@ -945,25 +980,24 @@ function Card({ icon: Icon, onPickIcon, title, subtitle, ask, aside, className =
         </Modal>
       )}
       {children}
-    </motion.section>
+    </section>
   );
 }
 
 function Button({ kind = "soft", className = "", children, ...props }) {
   const kinds = {
-    main: "bg-[var(--ok)] text-[#0a0a0a] hover:brightness-110",
-    soft: "bg-white/5 text-zinc-100 hover:bg-white/10",
-    danger: "bg-red-500/15 text-red-300 hover:bg-red-500/25",
+    main: "bg-[var(--ok)] text-[var(--on)] hover:opacity-85",
+    soft: "border border-[var(--edge)] text-[var(--ink)] hover:bg-[var(--wash)]",
+    danger: "bg-red-500/15 text-[var(--warn)] hover:bg-red-500/25",
   };
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.96 }}
-      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-default disabled:opacity-40 ${kinds[kind]} ${ring} ${className}`}
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:cursor-default disabled:opacity-40 ${kinds[kind]} ${ring} ${className}`}
       {...props}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -973,7 +1007,7 @@ function IconButton({ icon: Icon, label, className = "", ...props }) {
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 ${ring} ${className}`}
+      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--mute)] transition-colors hover:bg-[var(--line)] hover:text-[var(--ink)] ${ring} ${className}`}
       {...props}
     >
       <Icon className="h-5 w-5" aria-hidden="true" />
@@ -988,11 +1022,10 @@ function AskButton({ topic }) {
       type="button"
       onClick={() => ask(topic)}
       aria-label={`Pedir ao Claude: ${topic.title}`}
-      className={`-my-2 -mr-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--hi)] transition-colors hover:bg-white/5 ${ring}`}
+      title="Perguntar ao Claude"
+      className={`-my-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded text-sm text-[var(--mute)] underline decoration-[var(--edge)] underline-offset-4 transition-colors hover:text-[var(--hi)] ${ring}`}
     >
-      <Sparkles className="h-4 w-4" aria-hidden="true" />
-      <span className="hidden min-[400px]:inline">Pedir ao Claude</span>
-      <span className="min-[400px]:hidden">Claude</span>
+      Perguntar
     </button>
   );
 }
@@ -1001,34 +1034,17 @@ function Bar({ percent, label, color = "var(--ok)", thin = false }) {
   const width = clamp(percent);
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(width)}
-      className={`overflow-hidden rounded-full bg-white/10 ${thin ? "h-1.5" : "h-2.5"}`}>
-      <motion.div className="h-full rounded-full" style={{ backgroundColor: color }}
+      className={`bg-[var(--line)] ${thin ? "h-1" : "h-2"}`}>
+      <motion.div className="h-full" style={{ backgroundColor: color }}
         initial={{ width: 0 }} animate={{ width: `${width}%` }} transition={{ duration: 0.5, ease: "easeOut" }} />
-    </div>
-  );
-}
-
-function Ring({ percent, size = 56, color = "var(--ok)", children }) {
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 40 40" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="4" />
-        {percent > 0 && (
-          <motion.circle cx="20" cy="20" r="17" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round"
-            initial={{ pathLength: 0 }} animate={{ pathLength: clamp(percent) / 100 }} transition={{ duration: 0.6, ease: "easeOut" }} />
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-zinc-50 tabular-nums">
-        {children ?? Math.round(percent)}
-      </span>
     </div>
   );
 }
 
 function Big({ value, children }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-400">
-      <span className="text-4xl font-semibold tracking-tight text-zinc-50 tabular-nums">{value}</span>
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-[var(--mute)]">
+      <span className={`text-4xl text-[var(--ink)] tabular-nums ${display}`}>{value}</span>
       {children}
     </p>
   );
@@ -1042,9 +1058,9 @@ function Tip({ id, children }) {
     return { ...s, tips };
   });
   return (
-    <div className="mt-auto rounded-xl bg-white/5 p-4 text-sm leading-relaxed text-zinc-300">
+    <div className="mt-auto border-t border-[var(--line)] pt-3 text-sm leading-relaxed text-[var(--ink)]">
       {pinned && (
-        <div className="-mt-2 -mr-2 flex items-center justify-between font-medium text-[var(--hi)]">
+        <div className="-mt-2 flex items-center justify-between font-semibold text-[var(--ink)]">
           Dica do Claude
           <IconButton icon={X} label="Remover dica" onClick={unpin} />
         </div>
@@ -1058,16 +1074,16 @@ function CheckBox({ checked, onChange, children, className = "" }) {
   return (
     <label className={`flex min-h-11 cursor-pointer items-center gap-3 ${className}`}>
       <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
-      <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${checked ? "border-[var(--ok)] bg-[var(--ok)] text-[#0a0a0a]" : "border-white/25 text-transparent"}`}>
+      <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${checked ? "border-[var(--ok)] bg-[var(--ok)] text-[var(--on)]" : "border-[var(--edge)] text-transparent"}`}>
         <Check className="h-4 w-4" strokeWidth={3} />
       </span>
-      <span className={`min-w-0 break-words ${checked ? "text-zinc-400 line-through" : "text-zinc-100"}`}>{children}</span>
+      <span className={`min-w-0 break-words ${checked ? "text-[var(--mute)] line-through" : "text-[var(--ink)]"}`}>{children}</span>
     </label>
   );
 }
 
 function Field({ label, children }) {
-  return <label className="flex min-w-0 flex-col gap-1.5 text-sm text-zinc-400">{label}{children}</label>;
+  return <label className="flex min-w-0 flex-col gap-1.5 text-sm text-[var(--mute)]">{label}{children}</label>;
 }
 
 /** Campo numérico que pode ficar vazio enquanto a pessoa digita. */
@@ -1077,12 +1093,12 @@ function Modal({ title, subtitle, onClose, children }) {
   useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} onClick={(e) => e.target === dialog.current && onClose()}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-[var(--card)] p-0 text-zinc-100 backdrop:bg-black/70">
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--card)] p-0 text-[var(--ink)] backdrop:bg-black/70">
       <div className="flex flex-col gap-4 p-5 sm:p-6">
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-xl font-semibold break-words text-zinc-50">{title}</h2>
-            {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+            <h2 id={titleId} className="text-xl font-semibold break-words text-[var(--ink)]">{title}</h2>
+            {subtitle && <p className="mt-1 text-sm text-[var(--mute)]">{subtitle}</p>}
           </div>
           <IconButton icon={X} label="Fechar" onClick={onClose} className="-mt-2 -mr-2" />
         </header>
@@ -1097,7 +1113,7 @@ function IconGrid({ value, onPick }) {
     <div role="group" aria-label="Ícone" className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
       {Object.entries(ICONS).map(([name, [label, Icon]]) => (
         <button key={name} type="button" aria-label={label} title={label} aria-pressed={value === name} onClick={() => onPick(name)}
-          className={`flex h-11 cursor-pointer items-center justify-center rounded-xl transition-colors ${value === name ? "bg-[var(--ok)] text-[#0a0a0a]" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
+          className={`flex h-11 cursor-pointer items-center justify-center rounded-md transition-colors ${value === name ? "bg-[var(--ok)] text-[var(--on)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
         </button>
       ))}
@@ -1121,11 +1137,11 @@ function ItemDialog({ title, subtitle, item, taken = [], fields, onSave, onDelet
     <Modal title={title} subtitle={subtitle} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Nome"><input autoFocus required maxLength={40} value={draft.name} onChange={(e) => change({ name: e.target.value })} className={inputClass} /></Field>
-        {repeated && <p role="alert" className="text-sm text-amber-300">Já existe um item com esse nome.</p>}
+        {repeated && <p role="alert" className="text-sm text-[var(--warn)]">Já existe um item com esse nome.</p>}
         {fields?.(draft, change)}
         <div>
-          <p className="mb-2 text-sm text-zinc-400">Ícone</p>
-          <div className="max-h-56 overflow-y-auto rounded-xl p-1"><IconGrid value={draft.icon} onPick={(icon) => change({ icon })} /></div>
+          <p className="mb-2 text-sm text-[var(--mute)]">Ícone</p>
+          <div className="max-h-56 overflow-y-auto rounded-md p-1"><IconGrid value={draft.icon} onPick={(icon) => change({ icon })} /></div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button kind="main" type="submit" className="flex-1" disabled={!name || repeated}>Salvar</Button>
@@ -1177,7 +1193,7 @@ function Stepper({ label, onPrevious, onNext, nextDisabled }) {
   return (
     <div className="flex items-center gap-1">
       <IconButton icon={ChevronLeft} label="Anterior" onClick={onPrevious} />
-      <span className="min-w-28 text-center text-sm font-medium text-zinc-200 first-letter:uppercase">{label}</span>
+      <span className="min-w-28 text-center text-sm font-medium text-[var(--ink)] first-letter:uppercase">{label}</span>
       <IconButton icon={ChevronRight} label="Próximo" onClick={onNext} disabled={nextDisabled} />
     </div>
   );
@@ -1185,10 +1201,10 @@ function Stepper({ label, onPrevious, onNext, nextDisabled }) {
 
 function PageTitle({ title, subtitle, children }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-2 text-zinc-400">{subtitle}</p>}
+        <h1 className={`text-4xl leading-none text-[var(--ink)] sm:text-6xl ${display}`}>{title}</h1>
+        {subtitle && <p className="mt-3 text-[var(--mute)]">{subtitle}</p>}
       </div>
       {children}
     </header>
@@ -1198,8 +1214,8 @@ function PageTitle({ title, subtitle, children }) {
 function Stat({ value, label }) {
   return (
     <div className="min-w-0">
-      <div className="text-xl font-semibold text-zinc-50 tabular-nums sm:text-2xl">{value}</div>
-      <div className="mt-0.5 text-sm text-zinc-400">{label}</div>
+      <div className={`text-2xl text-[var(--ink)] tabular-nums ${display}`}>{value}</div>
+      <div className="mt-0.5 text-sm text-[var(--mute)]">{label}</div>
     </div>
   );
 }
@@ -1214,10 +1230,10 @@ function WeekBars({ date, read, target, describe }) {
       {week.map((key, i) => (
         <div key={key} className="text-center" title={`${weekdayShort(key)}: ${describe(values[i])}`}>
           <div className="flex h-14 items-end">
-            <motion.div className="min-h-0.5 w-full rounded-md" initial={{ height: 0 }} animate={{ height: `${(values[i] / scale) * 100}%` }}
-              style={{ backgroundColor: values[i] >= target ? "var(--ok)" : "rgba(255,255,255,.22)" }} />
+            <motion.div className="min-h-0.5 w-full rounded-sm" initial={{ height: 0 }} animate={{ height: `${(values[i] / scale) * 100}%` }}
+              style={{ backgroundColor: values[i] >= target ? "var(--ok)" : "var(--edge)" }} />
           </div>
-          <span className={`mt-1.5 block text-xs ${key === date ? "font-semibold text-[var(--hi)]" : "text-zinc-400"}`}>
+          <span className={`mt-1.5 block text-xs ${key === date ? "font-semibold text-[var(--hi)]" : "text-[var(--mute)]"}`}>
             {WEEK_LETTERS[i]}<span className="sr-only">: {describe(values[i])}</span>
           </span>
         </div>
@@ -1264,29 +1280,22 @@ function QuickAdd({ field, options }) {
 function SleepCard() {
   const { day, change, state, date, targets } = useDay();
   const hours = sleepHours(day);
-  const MAX = 12;
-  const point = (value, radius) => {
-    const angle = Math.PI * (1 - Math.min(value, MAX) / MAX);
-    return [100 + radius * Math.cos(angle), 98 - radius * Math.sin(angle)];
-  };
-  const [goalX, goalY] = point(targets.sleep, 78);
+  // Linha da noite, das 20h ao meio-dia.
+  const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const length = Math.min(100, (hours / 16) * 100);
+  const from = hours ? Math.min((((minutes(day.bed) - 1200 + 1440) % 1440) / 960) * 100, 100 - length) : 0;
+  const goalAt = Math.min(100, from + (targets.sleep / 16) * 100);
   const status = !hours ? "sem registro" : hours >= targets.sleep ? "meta batida" : "abaixo da meta";
   return (
-    <Card icon={Moon} title="Sono" subtitle={`Meta ${hoursText(targets.sleep)}, ${status}`}
+    <Card title="Sono" subtitle={`Meta ${hoursText(targets.sleep)}, ${status}`}
       ask={habitTopic("sleep", "Sono", "O que está atrapalhando meu sono e o que devo mudar hoje à noite?")}>
-      <div className="relative mx-auto w-full max-w-72">
-        <svg viewBox="0 0 200 106" className="w-full" role="img" aria-label={`${hoursText(hours)} dormidas, meta de ${hoursText(targets.sleep)}`}>
-          <path d="M22 98 A78 78 0 0 1 178 98" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="11" />
-          {hours > 0 && (
-            <motion.path d="M22 98 A78 78 0 0 1 178 98" fill="none" stroke="var(--ok)" strokeWidth="11"
-              initial={{ pathLength: 0 }} animate={{ pathLength: Math.min(hours, MAX) / MAX }} transition={{ duration: 0.6 }} />
-          )}
-          <circle cx={goalX} cy={goalY} r="6" fill="#fff" stroke="var(--card)" strokeWidth="2.5" />
-        </svg>
-        <div className="absolute inset-x-0 bottom-0 text-center">
-          <div className="text-4xl font-semibold tracking-tight text-zinc-50 tabular-nums">{hoursText(hours)}</div>
-          <div className="text-sm text-zinc-400">dormidas</div>
+      <Big value={hoursText(hours)}>dormidas</Big>
+      <div role="img" aria-label={`${hoursText(hours)} dormidas, meta de ${hoursText(targets.sleep)}`}>
+        <div className="relative h-8 bg-[var(--line)]">
+          <div className="absolute inset-y-0 bg-[var(--ok)] transition-all duration-300" style={{ left: `${from}%`, width: `${length}%` }} />
+          {hours > 0 && <div className="absolute -inset-y-1.5 w-0.5 bg-[var(--hi)]" style={{ left: `calc(${goalAt}% - 1px)` }} />}
         </div>
+        <div className="mt-2 flex justify-between text-xs text-[var(--mute)] tabular-nums" aria-hidden="true">{["20h", "0h", "4h", "8h", "12h"].map((h) => <span key={h}>{h}</span>)}</div>
       </div>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         <Field label="Deitei"><input type="time" value={day.bed} onChange={(e) => change({ bed: e.target.value })} className={inputClass} /></Field>
@@ -1304,13 +1313,13 @@ function WaterCard() {
   const cups = Math.max(1, Math.round(targets.water / 250));
   const filled = Math.floor(total / 250);
   return (
-    <Card icon={Droplet} title="Água" subtitle={`Meta ${number(targets.water / 1000, 2)} L, ${plural(cups, "copo", "copos")}`}
+    <Card title="Água" subtitle={`Meta ${number(targets.water / 1000, 2)} L, ${plural(cups, "copo", "copos")}`}
       ask={habitTopic("water", "Água", "Como distribuo minha água ao longo do dia para bater a meta?")}>
       <Big value={`${number(total / 1000, 2)} L`}>{filled} de {cups} copos</Big>
       <div className="flex gap-1" aria-hidden="true">
         {Array.from({ length: Math.min(cups, 24) }, (_, i) => (
-          <span key={i} className="h-10 flex-1 rounded-md transition-colors duration-300"
-            style={{ backgroundColor: i < filled ? "var(--ok)" : "rgba(255,255,255,.08)" }} />
+          <span key={i} className="h-10 flex-1 rounded-sm transition-colors duration-300"
+            style={{ backgroundColor: i < filled ? "var(--ok)" : "var(--line)" }} />
         ))}
       </div>
       <QuickAdd field="water" options={[["+ copo", 250], ["+ garrafa", 500]]} />
@@ -1327,7 +1336,7 @@ function WorkoutCard() {
   const done = week.filter((k) => dayOf(state, k).workout).length;
   const toggle = (key) => update((s) => ({ ...s, days: { ...s.days, [key]: { ...dayOf(s, key), workout: !dayOf(s, key).workout } } }));
   return (
-    <Card icon={Dumbbell} title="Treino" subtitle={`Meta ${targets.workout}x por semana`}
+    <Card title="Treino" subtitle={`Meta ${targets.workout}x por semana`}
       ask={habitTopic("workout", "Treino", "Como encaixo os treinos que faltam nesta semana?")}>
       <Big value={`${done}/${targets.workout}`}>nesta semana</Big>
       <div className="grid grid-cols-7 gap-1.5">
@@ -1336,7 +1345,7 @@ function WorkoutCard() {
           return (
             <button key={key} type="button" disabled={key > today} onClick={() => toggle(key)} aria-pressed={checked}
               aria-label={`Treino de ${format(key, { weekday: "long", day: "numeric" })}`}
-              className={`flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-xs transition-colors disabled:cursor-default disabled:opacity-40 ${checked ? "bg-[var(--ok)] font-semibold text-[#0a0a0a]" : "bg-white/5 text-zinc-400 hover:bg-white/10"} ${key === date ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
+              className={`flex h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-xs transition-colors disabled:cursor-default disabled:opacity-40 ${checked ? "bg-[var(--ok)] font-semibold text-[var(--on)]" : "bg-[var(--wash)] text-[var(--mute)] hover:bg-[var(--line)]"} ${key === date ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
               {WEEK_LETTERS[i]}
               <Check className={`h-4 w-4 ${checked ? "" : "opacity-0"}`} strokeWidth={3} aria-hidden="true" />
             </button>
@@ -1373,10 +1382,11 @@ function FocusTimer() {
     return { ...s, timer: null, days: done ? { ...s.days, [today]: { ...day, deep: [...day.deep, done] } } : s.days };
   });
   return (
-    <div className="flex items-center gap-4 rounded-xl bg-white/5 p-4">
-      <Ring percent={percentOf(elapsed, timer.minutes * 60)} size={72}>{`${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</Ring>
+    <div className="flex flex-col gap-3">
+      <div className={`text-5xl text-[var(--ink)] tabular-nums ${display}`}>{`${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</div>
+      <Bar percent={percentOf(elapsed, timer.minutes * 60)} label="Bloco de foco" color="var(--hi)" thin />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="text-sm text-zinc-300">{left ? "Foco em andamento" : "Bloco concluído"}</p>
+        <p className="text-sm text-[var(--ink)]">{left ? "Foco em andamento" : "Bloco concluído"}</p>
         <Button kind={left ? "soft" : "main"} onClick={finish}>{done ? `Registrar ${done} min` : "Cancelar"}</Button>
       </div>
     </div>
@@ -1391,19 +1401,19 @@ function CompanyCard({ company }) {
   const week = weekOf(date);
   const add = (key, n) => change({ kpis: { ...day.kpis, [key]: Math.max(0, day.kpis[key] + n) } });
   return (
-    <Card icon={area.icon} title={company.label} subtitle="Indicadores da semana" ask={areaTopic(area)}>
+    <Card title={company.label} subtitle="Indicadores da semana" ask={areaTopic(area)}>
       {company.kpis.map(([key, label]) => {
         const total = sum(week.map((k) => dayOf(state, k).kpis[key]));
         return (
           <div key={key}>
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
-                <p className="text-zinc-100">{label}</p>
-                <p className="text-sm text-zinc-400 tabular-nums"><span className="text-xl font-semibold text-zinc-50">{total}</span> de {targets[key]}, {day.kpis[key]} {date === today ? "hoje" : "neste dia"}</p>
+                <p className="text-[var(--ink)]">{label}</p>
+                <p className="text-sm text-[var(--mute)] tabular-nums"><span className="text-xl font-semibold text-[var(--ink)]">{total}</span> de {targets[key]}, {day.kpis[key]} {date === today ? "hoje" : "neste dia"}</p>
               </div>
               <div className="flex gap-1">
                 <IconButton icon={Minus} label={`Tirar 1 de ${label}`} disabled={!day.kpis[key]} onClick={() => add(key, -1)} className="disabled:opacity-30" />
-                <IconButton icon={Plus} label={`Somar 1 em ${label}`} onClick={() => add(key, 1)} className="bg-white/5" />
+                <IconButton icon={Plus} label={`Somar 1 em ${label}`} onClick={() => add(key, 1)} className="bg-[var(--wash)]" />
               </div>
             </div>
             <Bar percent={percentOf(total, targets[key])} label={`${label} na semana`} color={area.color} />
@@ -1417,7 +1427,7 @@ function CompanyCard({ company }) {
 function CounterCard({ habit, value, unit, options, read, target, describe, question }) {
   const { state, date } = useDay();
   return (
-    <Card icon={habit.icon} title={habit.label} subtitle={`Meta ${describe(target)} por dia`}
+    <Card title={habit.label} subtitle={`Meta ${describe(target)} por dia`}
       ask={habitTopic(habit.id, habit.label, question)}>
       <Big value={describe(value)}>{value >= target ? "meta batida" : `faltam ${describe(target - value)}`}</Big>
       <Bar percent={percentOf(value, target)} label={`${habit.label}: ${unit}`} />
@@ -1434,18 +1444,13 @@ function SoberCard() {
   const streak = soberStreak(state, date);
   const next = MILESTONES.find((m) => m > streak) ?? streak;
   return (
-    <Card icon={Ban} title="Sem álcool" subtitle={`Próxima marca: ${next} dias`}
+    <Card title="Sem álcool" subtitle={`Próxima marca: ${next} dias`}
       ask={habitTopic("sober", "Sem álcool", "Como mantenho a sequência em eventos sociais?")}>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="text-5xl font-semibold tracking-tight text-zinc-50 tabular-nums">{streak}</div>
-          <div className="mt-1 text-sm text-zinc-400">{streak === 1 ? "dia seguido" : "dias seguidos"}</div>
-        </div>
-        <Ring percent={percentOf(streak, next)} size={84}>{next}</Ring>
-      </div>
+      <Big value={streak}>{streak === 1 ? "dia seguido" : "dias seguidos"}</Big>
+      <Bar percent={percentOf(streak, next)} label={`Caminho até ${next} dias`} />
       <div className="flex flex-wrap gap-2">
         {MILESTONES.slice(0, 6).map((m) => (
-          <span key={m} className={`rounded-lg px-2.5 py-1 text-sm tabular-nums ${streak >= m ? "bg-[var(--ok)] font-semibold text-[#0a0a0a]" : "bg-white/5 text-zinc-400"}`}>{m} dias</span>
+          <span key={m} className={`rounded-md px-2.5 py-1 text-sm tabular-nums ${streak >= m ? "bg-[var(--ok)] font-semibold text-[var(--on)]" : "bg-[var(--wash)] text-[var(--mute)]"}`}>{m} dias</span>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -1521,7 +1526,7 @@ function TaskForm({ date, goal, onClose }) {
     onClose();
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl bg-white/5 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-[var(--wash)] p-3">
       <input autoFocus aria-label="Tarefa" placeholder="O que precisa ser feito?" value={draft.title} onChange={set("title")} className={inputClass} />
       <input type="time" aria-label="Horário (opcional)" value={draft.time} onChange={set("time")} className={inputClass} />
       {goal
@@ -1544,18 +1549,18 @@ function TaskList({ date, compact = false }) {
   return (
     <div className="flex flex-col gap-1">
       {tasks.map((task) => (
-        <div key={task.id} className={`flex items-center gap-1 ${compact ? "rounded-xl bg-white/5 py-1 pl-2" : ""}`}>
+        <div key={task.id} className={`flex items-center gap-1 ${compact ? "border-b border-[var(--line)] py-1" : ""}`}>
           <CheckBox checked={task.done} onChange={() => toggle(task.id)} className="min-w-0 flex-1">
             <span className={compact ? "text-sm" : ""}>{task.title}</span>
-            <span className="flex items-center gap-1.5 text-xs text-zinc-400 tabular-nums">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: areaOf(task.area).color }} />
+            <span className="flex items-center gap-1.5 text-xs text-[var(--mute)] tabular-nums">
+              <span className="h-2 w-2 shrink-0" style={{ backgroundColor: areaOf(task.area).color }} />
               {task.time && `${task.time} `}{areaOf(task.area).label}
             </span>
           </CheckBox>
           <IconButton icon={Trash2} label={`Excluir ${task.title}`} onClick={() => remove(task.id)} />
         </div>
       ))}
-      {!tasks.length && !adding && <p className="py-2 text-sm text-zinc-400">Nada marcado.</p>}
+      {!tasks.length && !adding && <p className="py-2 text-sm text-[var(--mute)]">Nada marcado.</p>}
       {adding ? <TaskForm date={date} onClose={() => setAdding(false)} /> : (
         <Button className="mt-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar</Button>
       )}
@@ -1567,7 +1572,7 @@ function SampleNotice() {
   const { state, update } = usePlannerContext();
   if (!state.sample) return null;
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/5 px-5 py-3 text-sm text-zinc-300">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--wash)] px-5 py-3 text-sm text-[var(--ink)]">
       Os números são de exemplo. Ao começar, as metas ficam e os registros são apagados.
       <ConfirmButton confirm="Apagar os registros?" onConfirm={() => update(startFresh)}>Começar o meu</ConfirmButton>
     </div>
@@ -1576,54 +1581,65 @@ function SampleNotice() {
 /** Limpa os registros e mantém metas, alvos e aparência, com o progresso em zero. */
 const startFresh = (s) => ({
   ...s, sample: false, days: {}, tasks: [], money: [], reviews: {}, tips: {}, timer: null,
-  goals: s.goals.map((g) => ({ ...g, current: 0 })),
+  goals: s.goals.map((g) => ({ ...g, current: g.start })),
 });
 
 function TodayView() {
   const { state, today, date, setDate, go } = usePlannerContext();
   const { day, change } = useDay();
   const score = dayScore(state, date);
-  const hour = new Date().getHours();
-  const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
   const year = Number(date.slice(0, 4));
   const dayOfYear = diffDays(`${YEAR}-01-01`, date) + 1;
-  const name = state.name.trim();
+  const sunday = toDate(date).getDay() === 0;
 
   return (
     <>
       <SampleNotice />
       <Grid className="lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-zinc-400 first-letter:uppercase">{format(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+        <section className="flex min-w-0 flex-col gap-6 border-t-2 border-[var(--ink)] pt-4 lg:col-span-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-lg font-bold text-[var(--ink)] first-letter:uppercase">{monthName(date.slice(0, 7))}</p>
             <div className="-my-2 flex items-center">
-              <IconButton icon={ChevronLeft} label="Dia anterior" onClick={() => setDate(addDays(date, -1))} />
               {date !== today && <Button onClick={() => setDate(today)}>Hoje</Button>}
+              <IconButton icon={ChevronLeft} label="Dia anterior" onClick={() => setDate(addDays(date, -1))} />
               <IconButton icon={ChevronRight} label="Próximo dia" disabled={date >= today} className="disabled:opacity-30" onClick={() => setDate(addDays(date, 1))} />
             </div>
           </div>
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">
-              {date === today ? `${greeting}${name ? `, ${name}` : ""}.` : "Editando um dia passado."}
-            </h1>
-            <p className="mt-2 text-zinc-400">{score.done} de {score.total} hábitos cumpridos.</p>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+            {/* Como nas folhinhas, domingo é vermelho. */}
+            <span aria-hidden="true" className={`-ml-1 text-[clamp(8.5rem,17vw,14rem)] leading-[.74] tabular-nums ${display} ${sunday ? "text-[var(--hi)]" : "text-[var(--ink)]"}`}>{Number(date.slice(8))}</span>
+            <div>
+              <h1 className={`text-3xl leading-none sm:text-4xl ${display} ${sunday ? "text-[var(--hi)]" : "text-[var(--ink)]"}`}>
+                <span className="sr-only">{Number(date.slice(8))}, </span><span className="inline-block first-letter:uppercase">{format(date, { weekday: "long" })}</span>
+              </h1>
+              <p className="mt-2 text-[var(--mute)]">{date === today ? "" : "Editando um dia passado. "}{score.done} de {score.total} hábitos cumpridos.</p>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-            <Stat value={`${score.done}/${score.total}`} label="do dia" />
-            {year < YEAR ? <Stat value={diffDays(date, `${YEAR}-01-01`)} label={`dias para ${YEAR}`} />
+          <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 xl:grid-cols-4">
+            {habitsOn(state, date).map((h) => {
+              const done = h.done(day, state.targets);
+              return (
+                <li key={h.id}>
+                  <button type="button" aria-label={`Ir para ${h.label}, ${done ? "cumprido" : "pendente"}`} onClick={() => document.getElementById(`habito-${h.id}`)?.scrollIntoView({ block: "start" })}
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-2.5 border-b border-[var(--line)] text-left ${done ? "font-semibold text-[var(--ink)]" : "text-[var(--mute)] hover:text-[var(--ink)]"} ${ring}`}>
+                    <span aria-hidden="true" className={`h-3 w-3 shrink-0 border ${done ? "border-[var(--ok)] bg-[var(--ok)]" : "border-[var(--edge)]"}`} />
+                    <span className="min-w-0 break-words">{h.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-auto grid grid-cols-3 gap-4">
+            {year < YEAR ? <Stat value={diffDays(date, `${YEAR}-01-01`)} label={`${diffDays(date, `${YEAR}-01-01`) === 1 ? "dia" : "dias"} para ${YEAR}`} />
               : year > YEAR ? <Stat value="365/365" label={`${YEAR} completo`} />
               : <Stat value={`${dayOfYear}/365`} label="dia do ano" />}
             <Stat value={number(moneyOf(state, date.slice(0, 7)).earned / 1000, 1) + " mil"} label="faturados no mês" />
             {state.cards.sober ? <Stat value={soberStreak(state, date)} label="dias sem álcool" />
               : <Stat value={state.goals.length} label="metas ativas" />}
           </div>
-          <div className="mt-auto">
-            <div className="mb-2 flex justify-between text-sm text-zinc-400"><span>{YEAR}</span><span>{Math.round(percentOf(dayOfYear, 365))}% do ano</span></div>
-            <Bar percent={percentOf(dayOfYear, 365)} label={`Progresso de ${YEAR}`} color="var(--hi)" thin />
-          </div>
-        </Card>
+        </section>
 
-        <Card icon={Crosshair} title="Foco do dia" className="lg:col-span-2"
+        <Card title="Foco do dia" className="lg:col-span-2"
           ask={{ title: "Foco do dia", tip: "focus", question: "Com a minha agenda e as minhas metas, qual deve ser o foco de hoje?" }}>
           <textarea rows={2} aria-label="Foco do dia" placeholder="A única coisa que não pode faltar" value={day.focus}
             onChange={(e) => change({ focus: e.target.value })} className={`${inputClass} resize-none text-lg leading-snug font-semibold`} />
@@ -1633,31 +1649,32 @@ function TodayView() {
         </Card>
       </Grid>
 
-      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Suas áreas</h2>
-      <Grid className="grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
-        {AREAS.map((area) => {
-          const count = state.goals.filter((g) => g.area === area.id).length;
-          return (
-            <motion.button key={area.id} type="button" variants={cardMotion} whileHover={{ y: -3 }} onClick={() => go("metas", area.id)}
-              className={`flex cursor-pointer flex-col items-start gap-3 rounded-2xl border border-white/5 bg-[var(--card)] p-4 text-left transition-colors hover:border-white/15 sm:flex-row sm:items-center ${ring}`}>
-              <Ring percent={areaPercent(state, area.id, today)} color={area.color} />
-              <span className="min-w-0"><span className="block font-semibold text-zinc-50">{area.label}</span><span className="text-sm text-zinc-400">{plural(count, "meta", "metas")}</span></span>
-            </motion.button>
-          );
-        })}
+      <Section title="Seu dia" />
+      <Grid className={trio}>
+        {activeHabits(state).map((h) => <div key={h.id} id={`habito-${h.id}`} className="grid min-w-0 scroll-mt-4"><HabitCard habit={h} /></div>)}
       </Grid>
+      <p className="mt-6 text-sm text-[var(--mute)]">
+        Quer criar, ligar ou desligar um card?{" "}
+        <button type="button" onClick={() => go("ajustes")} className={`cursor-pointer rounded font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abra “Ajustes”</button>.
+      </p>
 
-      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Suas empresas</h2>
+      <Section title="Suas empresas" />
       <Grid className="md:grid-cols-2">{COMPANIES.map((c) => <CompanyCard key={c.id} company={c} />)}</Grid>
 
-      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Seu dia</h2>
-      <Grid className={trio}>
-        {activeHabits(state).map((h) => <HabitCard key={h.id} habit={h} />)}
-      </Grid>
-      <p className="mt-6 text-sm text-zinc-400">
-        Quer criar, ligar ou desligar um card?{" "}
-        <button type="button" onClick={() => go("ajustes")} className={`cursor-pointer rounded font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abra “Do seu jeito”</button>.
-      </p>
+      <Section title={`Metas de ${YEAR}`} />
+      <div className="grid gap-x-10 border-t-2 border-[var(--ink)] md:grid-cols-2">
+        {AREAS.map((area) => {
+          const percent = areaPercent(state, area.id, today);
+          return (
+            <button key={area.id} type="button" onClick={() => go("metas", area.id)}
+              className={`flex min-h-16 cursor-pointer items-center gap-4 border-b border-[var(--line)] py-3 text-left hover:bg-[var(--wash)] ${ring}`}>
+              <span className="w-24 shrink-0"><span className="block font-bold text-[var(--ink)]">{area.label}</span><span className="text-sm text-[var(--mute)]">{plural(state.goals.filter((g) => g.area === area.id).length, "meta", "metas")}</span></span>
+              <span className="min-w-0 flex-1"><Bar percent={percent} label={area.label} color={area.color} /></span>
+              <span className={`w-16 shrink-0 text-right text-xl text-[var(--ink)] tabular-nums ${display}`}>{percent}%</span>
+            </button>
+          );
+        })}
+      </div>
     </>
   );
 }
@@ -1681,25 +1698,38 @@ function GoalPlan({ goal }) {
   };
   return (
     <div className="flex flex-col gap-1 sm:col-span-2">
-      <h4 className="text-sm text-zinc-400">Plano de ação</h4>
+      <h4 className="text-sm text-[var(--mute)]">Plano de ação</h4>
       {steps.map((t) => (
         <div key={t.id} className="flex items-center gap-1">
           <CheckBox checked={t.done} className="min-w-0 flex-1" onChange={() => update((s) => ({ ...s, tasks: s.tasks.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)) }))}>
             {t.title}
-            <span className="block text-xs text-zinc-400 tabular-nums">{shortDate(t.date)}{!t.done && t.date < today && ", atrasado"}</span>
+            <span className="block text-xs text-[var(--mute)] tabular-nums">{shortDate(t.date)}{!t.done && t.date < today && ", atrasado"}</span>
           </CheckBox>
           <IconButton icon={Trash2} label={`Excluir ${t.title}`} onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))} />
         </div>
       ))}
-      {!steps.length && <p className="py-1 text-sm text-zinc-300">Nenhum passo ainda. Os passos entram também na sua semana.</p>}
+      {!steps.length && <p className="py-1 text-sm text-[var(--ink)]">Nenhum passo ainda. Os passos entram também na sua semana.</p>}
       {state.tips[`goal-${goal.id}`] && <Tip id={`goal-${goal.id}`} />}
       {adding ? <TaskForm date={today} goal={goal} onClose={() => setAdding(false)} /> : (
         <div className="mt-1 flex flex-wrap gap-2">
-          <Button kind="main" onClick={() => ask(topic)}><Sparkles className="h-4 w-4" aria-hidden="true" /> Criar plano com o Claude</Button>
+          <Button kind="main" onClick={() => ask(topic)}>Criar plano com o Claude</Button>
           <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden="true" /> Passo</Button>
         </div>
       )}
     </div>
+  );
+}
+
+const GOAL_POINTS = [["start", "Ponto de partida", "Partida"], ["current", "Onde estou", "Hoje"], ["target", "Onde quero chegar", "Meta"]];
+const UNITS = ["kg", "R$", "%", "horas", "livros", "clientes"];
+
+function UnitInput(props) {
+  const id = useId();
+  return (
+    <>
+      <input list={id} placeholder="kg, R$, livros" className={inputClass} {...props} />
+      <datalist id={id}>{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+    </>
   );
 }
 
@@ -1712,32 +1742,51 @@ function GoalRow({ goal }) {
   const next = planOf(state, goal).find((t) => !t.done);
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`w-full cursor-pointer rounded-lg py-2 text-left ${ring}`}>
-        <span className="flex items-start justify-between gap-3">
-          <span className="flex min-w-0 items-start gap-2 font-medium text-zinc-100">
-            <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-zinc-400 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
-            <span className="min-w-0 break-words">{goal.title || "Meta sem nome"}</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`w-full cursor-pointer rounded-md py-2 text-left ${ring}`}>
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 font-semibold break-words text-[var(--ink)]">{goal.title || "Meta sem nome"}</span>
+          <span className="flex shrink-0 items-baseline gap-2 font-bold text-[var(--ink)] tabular-nums">
+            {wholePercent(percent)}%
+            <ChevronDown className={`h-4 w-4 self-center text-[var(--mute)] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
           </span>
-          <span className="text-sm text-zinc-400 tabular-nums">{Math.round(percent)}%</span>
         </span>
       </button>
-      <Bar percent={percent} label={goal.title} color={areaOf(goal.area).color} thin />
-      <p className="mt-1.5 text-sm text-zinc-400 tabular-nums">{number(value, 1)} de {number(goal.target, 1)} {goal.unit}, {goalPace(state, goal, today)}</p>
-      {next && !open && <p className="mt-1 text-sm break-words text-zinc-300">Próximo passo: {next.title}, {next.date === today ? "hoje" : shortDate(next.date)}</p>}
+      <Bar percent={percent} label={goal.title} color={areaOf(goal.area).color} />
+      {open ? (
+        <div className="mt-3 grid grid-cols-3 items-end gap-2 sm:gap-3">
+          {GOAL_POINTS.map(([key, label]) => (
+            <Field key={key} label={label}>
+              {key === "current" && goal.auto
+                ? <output className="flex min-h-12 items-center text-base font-semibold text-[var(--ink)] tabular-nums">{number(value, 1)}</output>
+                : <NumberInput value={goal[key]} onChange={(n) => change({ [key]: n })} />}
+            </Field>
+          ))}
+        </div>
+      ) : (
+        <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+          {GOAL_POINTS.map(([key, , label], i) => (
+            <div key={key} className={["text-left", "text-center", "text-right"][i]}>
+              <dt className="text-[var(--mute)]">{label}</dt>
+              <dd className={`break-words text-[var(--ink)] tabular-nums ${key === "current" ? "font-bold" : ""}`}>{goalAmount(key === "target" || goal.unit.length < 4 ? goal : { unit: isMoney(goal.unit) ? goal.unit : "" }, key === "current" ? value : goal[key])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="mt-2 text-sm text-[var(--mute)] tabular-nums">{goalPace(state, goal, today)}</p>
+      {next && !open && <p className="mt-1 text-sm break-words text-[var(--ink)]">Próximo passo: {next.title}, {next.date === today ? "hoje" : shortDate(next.date)}</p>}
       {open && (
-        <div className="mt-3 grid gap-3 rounded-xl bg-white/5 p-4 sm:grid-cols-2">
+        <div className="mt-4 mb-2 grid gap-4 sm:grid-cols-2">
           <GoalPlan goal={goal} />
-          <div className="mt-2 sm:col-span-2"><Field label="Meta"><input value={goal.title} onChange={(e) => change({ title: e.target.value })} className={inputClass} /></Field></div>
+          <div className="mt-2 sm:col-span-2"><Field label="Nome da meta"><input value={goal.title} onChange={(e) => change({ title: e.target.value })} className={inputClass} /></Field></div>
           <Field label="Como atualiza">
-            <select value={goal.auto} onChange={(e) => change({ auto: e.target.value })} className={inputClass}>
+            <select value={goal.auto} onChange={(e) => change({ auto: e.target.value, ...(e.target.value ? {} : { current: value }) })} className={inputClass}>
               <option value="">Eu atualizo</option>
               {Object.entries(autoSources(state)).map(([id, source]) => <option key={id} value={id}>{source.label}</option>)}
             </select>
           </Field>
-          {!goal.auto && <Field label="Onde estou"><NumberInput value={goal.current} onChange={(current) => change({ current })} /></Field>}
-          <Field label="Onde quero chegar"><NumberInput value={goal.target} onChange={(target) => change({ target })} /></Field>
-          <Field label="Unidade"><input value={goal.unit} onChange={(e) => change({ unit: e.target.value })} className={inputClass} /></Field>
-          <ConfirmButton confirm="Excluir mesmo?" onConfirm={() => update((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== goal.id) }))}>
+          <Field label="Unidade"><UnitInput value={goal.unit} onChange={(e) => change({ unit: e.target.value })} /></Field>
+          {goal.auto && <p className="text-sm text-[var(--mute)] sm:col-span-2">“Onde estou” é o ponto de partida mais o que você registra no planner. Para digitar à mão, escolha “Eu atualizo”.</p>}
+          <ConfirmButton className="sm:justify-self-start" confirm="Excluir mesmo?" onConfirm={() => update((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== goal.id) }))}>
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir meta
           </ConfirmButton>
         </div>
@@ -1750,22 +1799,35 @@ function GoalForm({ area }) {
   const { update } = usePlannerContext();
   const [draft, setDraft] = useState(null);
   if (!draft) {
-    return <Button onClick={() => setDraft({ title: "", target: "", unit: "" })}><Plus className="h-4 w-4" aria-hidden="true" /> Nova meta</Button>;
+    return <Button className="self-start" onClick={() => setDraft({ title: "", start: "", current: "", target: "", unit: "" })}><Plus className="h-4 w-4" aria-hidden="true" /> Nova meta</Button>;
   }
   const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
+  const [start, target] = [Number(draft.start), Number(draft.target)];
+  const filled = draft.start !== "" && draft.target !== "";
+  const unit = draft.unit.trim();
   const submit = (e) => {
     e.preventDefault();
-    if (!draft.title.trim() || !(Number(draft.target) > 0)) return;
-    update((s) => ({ ...s, goals: [...s.goals, { id: newId(), area, title: draft.title.trim(), current: 0, target: Number(draft.target), unit: draft.unit.trim(), auto: "" }] }));
+    if (!draft.title.trim() || !filled || start === target) return;
+    update((s) => ({ ...s, goals: [...s.goals, { id: newId(), area, title: draft.title.trim(), start, current: draft.current === "" ? start : Number(draft.current), target, unit, auto: "" }] }));
     setDraft(null);
   };
+  const point = { type: "number", min: "0", step: "any", inputMode: "decimal", className: inputClass };
   return (
-    <form onSubmit={submit} className="grid gap-3 rounded-xl bg-white/5 p-4 sm:grid-cols-2">
-      <div className="sm:col-span-2"><Field label="Meta"><input autoFocus required value={draft.title} onChange={set("title")} placeholder="Ler 12 livros" className={inputClass} /></Field></div>
-      <Field label="Quanto"><input required type="number" min="0.01" step="any" inputMode="decimal" value={draft.target} onChange={set("target")} placeholder="12" className={inputClass} /></Field>
-      <Field label="Unidade"><input value={draft.unit} onChange={set("unit")} placeholder="livros" className={inputClass} /></Field>
-      <Button kind="main" type="submit">Salvar meta</Button>
-      <Button onClick={() => setDraft(null)}>Cancelar</Button>
+    <form onSubmit={submit} className="grid grid-cols-3 items-end gap-3 border-t border-[var(--line)] pt-4">
+      <div className="col-span-3"><Field label="Nome da meta"><input autoFocus required value={draft.title} onChange={set("title")} placeholder="Chegar a 95 kg" className={inputClass} /></Field></div>
+      <Field label="Ponto de partida"><input required {...point} value={draft.start} onChange={set("start")} placeholder="105" /></Field>
+      <Field label="Onde estou"><input {...point} value={draft.current} onChange={set("current")} placeholder={draft.start || "105"} /></Field>
+      <Field label="Onde quero chegar"><input required {...point} value={draft.target} onChange={set("target")} placeholder="95" /></Field>
+      <div className="col-span-3"><Field label="Unidade"><UnitInput value={draft.unit} onChange={set("unit")} /></Field></div>
+      {filled && (
+        <p role="status" className="col-span-3 text-sm text-[var(--ink)]">
+          {start === target ? "A partida e o destino precisam ser diferentes." : `Caminho: ${target > start ? "aumentar" : "reduzir"} ${goalAmount({ unit }, Math.abs(target - start))}.`}
+        </p>
+      )}
+      <div className="col-span-3 flex gap-2">
+        <Button kind="main" type="submit" disabled={filled && start === target}>Salvar meta</Button>
+        <Button onClick={() => setDraft(null)}>Cancelar</Button>
+      </div>
     </form>
   );
 }
@@ -1782,15 +1844,14 @@ function AreaCard({ area }) {
   return (
     <Card>
       <header className="flex items-center gap-4">
-        <Ring percent={areaPercent(state, area.id, today)} color={area.color} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-zinc-50">{area.label}</h2>
+          <h2 className={`text-2xl text-[var(--ink)] ${display}`}>{area.label} <span className="text-[var(--mute)]">{areaPercent(state, area.id, today)}%</span></h2>
           <button type="button" onClick={() => go("metas", area.id)} className={`cursor-pointer rounded text-sm font-medium text-[var(--hi)] underline underline-offset-4 ${ring}`}>Abrir painel</button>
         </div>
         <AskButton topic={areaTopic(area)} />
       </header>
       {goals.map((g) => <GoalRow key={g.id} goal={g} />)}
-      {!goals.length && <p className="text-sm text-zinc-400">Nenhuma meta nesta área ainda.</p>}
+      {!goals.length && <p className="text-sm text-[var(--mute)]">Nenhuma meta nesta área ainda.</p>}
       {tip && <Tip id={`area-${area.id}`} />}
       <GoalForm area={area.id} />
     </Card>
@@ -1810,44 +1871,44 @@ function AreaPanel({ area }) {
 
   return (
     <Grid className="lg:grid-cols-5">
-      <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-3">
-        <Card icon={Target} title="Metas da área" subtitle={goals.length ? `${percent}% do caminho, na média` : "Comece com uma meta que dê para medir"}>
+      <div className="flex min-w-0 flex-col gap-10 lg:col-span-3">
+        <Card title="Metas da área" subtitle={goals.length ? `${percent}% do caminho, na média` : "Comece com uma meta que dê para medir"}>
           {goals.map((g) => <GoalRow key={g.id} goal={g} />)}
           <GoalForm area={area.id} />
         </Card>
-        <Card icon={CalendarDays} title="Próximos passos" ask={areaTopic(area)}>
+        <Card title="Próximos passos" ask={areaTopic(area)}>
           {tasks.map((t) => (
             <div key={t.id} className="flex gap-4">
-              <span className="w-20 shrink-0 text-sm text-zinc-400 tabular-nums">{t.date === today ? "hoje" : `${weekdayShort(t.date)} ${Number(t.date.slice(8))}`} {t.time}</span>
-              <span className="min-w-0 break-words text-zinc-100">{t.title}</span>
+              <span className="w-20 shrink-0 text-sm text-[var(--mute)] tabular-nums">{t.date === today ? "hoje" : `${weekdayShort(t.date)} ${Number(t.date.slice(8))}`} {t.time}</span>
+              <span className="min-w-0 break-words text-[var(--ink)]">{t.title}</span>
             </div>
           ))}
-          {!tasks.length && <p className="text-sm text-zinc-400">Nenhuma tarefa futura nesta área.</p>}
+          {!tasks.length && <p className="text-sm text-[var(--mute)]">Nenhuma tarefa futura nesta área.</p>}
           {state.tips[`area-${area.id}`] && <Tip id={`area-${area.id}`} />}
           <Button onClick={() => go("semana")}>Abrir a semana</Button>
         </Card>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-2">
+      <div className="flex min-w-0 flex-col gap-10 lg:col-span-2">
         {company && <CompanyCard company={company} />}
         {source && <IncomeCard source={source} month={today.slice(0, 7)} />}
         {area.id === "dinheiro" && (
           <>
             <SavingCard />
-            <Card icon={Wallet} title="Gastos pessoais do mês" aside={<Button onClick={() => go("dinheiro")}>Abrir</Button>}>
+            <Card title="Gastos pessoais do mês" aside={<Button onClick={() => go("dinheiro")}>Abrir</Button>}>
               <Big value={money(month.spent)} />
               <SpendMeter spent={month.spent} limit={state.targets.spend} />
             </Card>
           </>
         )}
         {habits.length > 0 && (
-          <Card icon={area.icon} title="Hábitos que puxam esta área" subtitle="Dias cumpridos nesta semana">
+          <Card title="Hábitos que puxam esta área" subtitle="Dias cumpridos nesta semana">
             {habits.map((h) => {
               const done = week.map((k) => h.done(dayOf(state, k), state.targets));
               return (
                 <div key={h.id} className="flex items-center gap-3">
-                  <span className="min-w-0 flex-1 text-zinc-100">{h.label}</span>
-                  <span className="flex gap-1" aria-hidden="true">{done.map((ok, i) => <span key={week[i]} className="h-5 w-3.5 rounded" style={{ backgroundColor: ok ? area.color : "rgba(255,255,255,.1)" }} />)}</span>
-                  <span className="w-8 text-right text-sm text-zinc-400 tabular-nums">{done.filter(Boolean).length}/7</span>
+                  <span className="min-w-0 flex-1 text-[var(--ink)]">{h.label}</span>
+                  <span className="flex gap-1" aria-hidden="true">{done.map((ok, i) => <span key={week[i]} className="h-5 w-3.5 rounded" style={{ backgroundColor: ok ? area.color : "var(--line)" }} />)}</span>
+                  <span className="w-8 text-right text-sm text-[var(--mute)] tabular-nums">{done.filter(Boolean).length}/7</span>
                 </div>
               );
             })}
@@ -1866,12 +1927,12 @@ function GoalsView() {
   return (
     <>
       <PageTitle title={selected ? selected.label : `Minhas metas de ${YEAR}`}
-        subtitle={selected ? "Metas, hábitos e próximos passos em um lugar só" : `${plural(state.goals.length, "meta", "metas")} em ${plural(active.length, "área", "áreas")}, ${average}% do caminho feito`} />
-      <div className="mb-6 flex flex-wrap gap-2">
+        subtitle={selected ? "" : `${plural(state.goals.length, "meta", "metas")} em ${plural(active.length, "área", "áreas")}, ${average}% do caminho feito`} />
+      <div className="mb-8 flex flex-wrap gap-x-5 gap-y-1">
         {[{ id: null, label: "Todas" }, ...AREAS].map((a) => (
           <button key={a.label} type="button" aria-pressed={area === a.id} onClick={() => go("metas", a.id)}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors ${area === a.id ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
-            {a.color && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: a.color }} />}{a.label}
+            className={`min-h-11 cursor-pointer border-b-2 transition-colors ${area === a.id ? "border-[var(--hi)] font-bold text-[var(--ink)]" : "border-transparent text-[var(--mute)] hover:text-[var(--ink)]"} ${ring}`}>
+            {a.label}
           </button>
         ))}
       </div>
@@ -1905,23 +1966,22 @@ function WeekView() {
         {week.map((key) => {
           const score = dayScore(state, key);
           return (
-            <motion.section key={key} variants={cardMotion}
-              className={`min-w-0 rounded-2xl border bg-[var(--card)] p-4 ${key === today ? "border-[var(--hi)]" : "border-white/5"}`}>
+            <section key={key} className={`min-w-0 border-t-2 pt-3 ${key === today ? "border-[var(--hi)]" : "border-[var(--ink)]"}`}>
               <button type="button" disabled={key > today} onClick={() => { setDate(key); go("hoje"); }}
-                className={`mb-3 w-full rounded-lg text-left enabled:cursor-pointer ${ring}`} aria-label={`Abrir ${format(key, { weekday: "long", day: "numeric", month: "long" })}`}>
+                className={`mb-3 w-full rounded-md text-left enabled:cursor-pointer ${ring}`} aria-label={`Abrir ${format(key, { weekday: "long", day: "numeric", month: "long" })}`}>
                 <span className="flex items-baseline justify-between">
-                  <span className="text-sm text-zinc-400 first-letter:uppercase">{key === today ? "hoje" : weekdayShort(key)}</span>
-                  <span className="text-2xl font-semibold text-zinc-50 tabular-nums">{Number(key.slice(8))}</span>
+                  <span className="text-sm text-[var(--mute)] first-letter:uppercase">{key === today ? "hoje" : weekdayShort(key)}</span>
+                  <span className={`text-5xl leading-none tabular-nums ${display} ${key === today || toDate(key).getDay() === 0 ? "text-[var(--hi)]" : "text-[var(--ink)]"}`}>{Number(key.slice(8))}</span>
                 </span>
                 <span className="mt-2 flex gap-1" aria-hidden="true">
                   {habitsOn(state, key).map((h) => (
-                    <span key={h.id} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : "rgba(255,255,255,.1)" }} />
+                    <span key={h.id} className="h-1.5 flex-1" style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : "var(--line)" }} />
                   ))}
                 </span>
-                <span className="mt-1.5 block text-xs text-zinc-400">{key > today ? "ainda não chegou" : `${score.done} de ${score.total} hábitos`}</span>
+                <span className="mt-1.5 block text-xs text-[var(--mute)]">{key > today ? "ainda não chegou" : `${score.done} de ${score.total} hábitos`}</span>
               </button>
               <TaskList date={key} compact />
-            </motion.section>
+            </section>
           );
         })}
       </Grid>
@@ -1944,11 +2004,11 @@ function MonthView() {
   };
   return (
     <>
-      <PageTitle title="Consistência" subtitle="Cada quadrado aceso é um dia cumprido">
+      <PageTitle title="Consistência" subtitle="Cada quadrado cheio é um dia cumprido">
         <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
       </PageTitle>
       <Grid className="xl:grid-cols-5">
-        <Card className="xl:col-span-3" icon={Grid3x3} title="Hábito por hábito"
+        <Card className="xl:col-span-3" title="Hábito por hábito"
           ask={{ title: "Consistência do mês", tip: "month", question: "Que padrão você vê nos meus hábitos e qual ajuste traria mais resultado?" }}>
           <div className="grid grid-cols-2 gap-5">
             <Stat value={`${stats.average}%`} label="consistência média" />
@@ -1957,11 +2017,11 @@ function MonthView() {
           <div className="flex flex-col gap-4">
             {stats.habits.map((h) => (
               <div key={h.id}>
-                <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium text-zinc-100">{h.label}</span><span className="text-zinc-400 tabular-nums">{h.percent}%</span></div>
+                <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium text-[var(--ink)]">{h.label}</span><span className="text-[var(--mute)] tabular-nums">{h.percent}%</span></div>
                 <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${all.length}, minmax(0, 1fr))` }} role="img" aria-label={`${h.count} dias cumpridos`}>
                   {all.map((key) => (
                     <span key={key} title={`Dia ${Number(key.slice(8))}`} className="h-6 rounded-[3px]"
-                      style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : key > today ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.12)" }} />
+                      style={{ backgroundColor: h.done(dayOf(state, key), state.targets) ? "var(--ok)" : key > today ? "var(--wash)" : "var(--line)" }} />
                   ))}
                 </div>
               </div>
@@ -1969,45 +2029,45 @@ function MonthView() {
           </div>
           {state.tips.month && <Tip id="month" />}
         </Card>
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:col-span-2">
-        <Card icon={CalendarDays} title="O mês inteiro" subtitle="Porcentagem dos hábitos cumpridos. Toque para editar o dia.">
+        <div className="flex min-w-0 flex-col gap-10 xl:col-span-2">
+        <Card title="O mês inteiro" subtitle="Porcentagem dos hábitos cumpridos. Toque para editar o dia.">
           <div className="grid grid-cols-7 gap-1.5 text-center">
-            {WEEK_LETTERS.map((letter, i) => <span key={i} className="pb-1 text-xs text-zinc-400">{letter}</span>)}
+            {WEEK_LETTERS.map((letter, i) => <span key={i} className="pb-1 text-xs text-[var(--mute)]">{letter}</span>)}
             {Array.from({ length: offset }, (_, i) => <span key={`v${i}`} />)}
             {all.map((key) => {
               const score = dayScore(state, key);
               return (
                 <button key={key} type="button" disabled={key > today} onClick={() => open(key)} aria-label={`Dia ${Number(key.slice(8))}: ${score.done} de ${score.total} hábitos`}
-                  className={`relative aspect-square overflow-hidden rounded-lg bg-white/5 text-sm font-medium tabular-nums enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-white/40 disabled:text-zinc-500 ${key === today ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
-                  <span className="absolute inset-0" style={{ backgroundColor: "var(--ok)", opacity: score.percent / 100 }} />
-                  <span className={`relative ${score.percent >= 50 ? "font-semibold text-[#0a0a0a]" : ""}`}>
+                  className={`relative aspect-square border border-[var(--line)] pb-1.5 text-sm font-medium tabular-nums enabled:cursor-pointer enabled:hover:ring-2 enabled:hover:ring-[var(--edge)] disabled:text-[var(--mute)] ${key === today ? "ring-2 ring-[var(--hi)]" : ""} ${ring}`}>
+                  <span className="absolute bottom-0 left-0 h-1 bg-[var(--ok)]" style={{ width: `${score.percent}%` }} />
+                  <span className={score.percent >= 80 ? "font-extrabold" : ""}>
                     {Number(key.slice(8))}
-                    {key <= today && <span className="block text-[11px] leading-tight font-medium">{Math.round(score.percent)}%</span>}
+                    {key <= today && <span className="block text-[11px] leading-none font-medium">{Math.round(score.percent)}%</span>}
                   </span>
                 </button>
               );
             })}
           </div>
         </Card>
-        <Card icon={BarChart3} title="Comparar meses" subtitle="Consistência média">
+        <Card title="Comparar meses" subtitle="Consistência média">
           {history.map((m) => (
-            <button key={m.month} type="button" aria-pressed={m.month === month} onClick={() => setMonth(m.month)} className={`cursor-pointer rounded-lg py-1 text-left ${ring}`}>
-              <span className="mb-1.5 flex justify-between text-sm"><span className={m.month === month ? "font-semibold text-zinc-50" : "text-zinc-300"}>{monthName(m.month)}</span><span className="text-zinc-400 tabular-nums">{m.average}%</span></span>
-              <Bar percent={m.average} label={monthName(m.month)} color={m.month === month ? "var(--ok)" : "rgba(255,255,255,.35)"} thin />
+            <button key={m.month} type="button" aria-pressed={m.month === month} onClick={() => setMonth(m.month)} className={`cursor-pointer rounded-md py-1 text-left ${ring}`}>
+              <span className="mb-1.5 flex justify-between text-sm"><span className={m.month === month ? "font-semibold text-[var(--ink)]" : "text-[var(--ink)]"}>{monthName(m.month)}</span><span className="text-[var(--mute)] tabular-nums">{m.average}%</span></span>
+              <Bar percent={m.average} label={monthName(m.month)} color={m.month === month ? "var(--ok)" : "var(--edge)"} thin />
             </button>
           ))}
           {previous && stats.elapsed.length >= 7 ? (
             <div>
-              <p className="mb-2 text-sm text-zinc-400">Mudança em relação a {format(`${previous.month}-01`, { month: "long" })}, em pontos</p>
+              <p className="mb-2 text-sm text-[var(--mute)]">Mudança em relação a {format(`${previous.month}-01`, { month: "long" })}, em pontos</p>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
                 {stats.habits.map((h) => {
                   const before = previous.habits.find((x) => x.id === h.id);
                   const text = before ? change(h.percent, before.percent) : "novo";
-                  return <div key={h.id} className="flex justify-between gap-2"><dt className="text-zinc-300">{h.label}</dt><dd className={`tabular-nums ${text.startsWith("+") ? "font-semibold text-[var(--ok)]" : "text-zinc-400"}`}>{text}</dd></div>;
+                  return <div key={h.id} className="flex justify-between gap-2"><dt className="text-[var(--ink)]">{h.label}</dt><dd className={`tabular-nums ${text.startsWith("+") ? "font-semibold text-[var(--ok)]" : "text-[var(--mute)]"}`}>{text}</dd></div>;
                 })}
               </dl>
             </div>
-          ) : <p className="text-sm text-zinc-400">A mudança por hábito aparece a partir do 7º dia do mês, se houver registros no mês anterior.</p>}
+          ) : <p className="text-sm text-[var(--mute)]">A mudança por hábito aparece a partir do 7º dia do mês, se houver registros no mês anterior.</p>}
         </Card>
         </div>
       </Grid>
@@ -2024,9 +2084,9 @@ function SpendMeter({ spent, limit }) {
   return (
     <div className="flex flex-col gap-2">
       <Bar percent={percentOf(spent, limit)} label="Gasto em relação ao limite" color={over ? "#ef4444" : "var(--ok)"} />
-      <p role="status" className={`flex items-start gap-2 text-sm ${over ? "text-red-300" : "text-zinc-400"}`}>
+      <p role="status" className={`flex items-start gap-2 text-sm ${over ? "text-[var(--warn)]" : "text-[var(--mute)]"}`}>
         {over && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
-        {limit <= 0 ? "Defina um limite de gastos em “Do seu jeito”."
+        {limit <= 0 ? "Defina um limite de gastos em “Ajustes”."
           : over ? `Você passou do limite em ${money(spent - limit)}.` : `Saíram ${money(spent)} de ${money(limit)}. Restam ${money(limit - spent)}.`}
       </p>
     </div>
@@ -2045,8 +2105,11 @@ function useCardIcon() {
 function SavingCard({ className = "" }) {
   const cardIcon = useCardIcon();
   const { state, update, today } = usePlannerContext();
+  const { saveStart, save: target } = state.targets;
   const plan = savingPlan(state, today);
   const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
+  const setTarget = (key) => (value) => update((s) => ({ ...s, targets: { ...s.targets, [key]: value } }));
   const save = (value) => update((s) => ({
     ...s, money: [...s.money, { id: newId(), date: today, type: "save", origin: "pessoal", bank: "", category: s.categories.save[0].name, note: "Guardado", amount: value }],
   }));
@@ -2057,11 +2120,24 @@ function SavingCard({ className = "" }) {
     setDraft("");
   };
   return (
-    <Card {...cardIcon("saving", "PiggyBank")} title={`Guardar ${money(state.targets.save)} em ${YEAR}`} className={className}>
-      <Big value={money(plan.saved)}>{Math.round(percentOf(plan.saved, state.targets.save))}% da meta</Big>
-      <Bar percent={percentOf(plan.saved, state.targets.save)} label="Dinheiro guardado" color={areaOf("dinheiro").color} />
-      <p className="text-zinc-300">
-        {plan.left ? <>Para bater a meta: <strong className="text-zinc-50">{money(plan.perMonth)}</strong> por mês, {plan.months ? `em ${plural(plan.months, "mês", "meses")}` : "ainda faltando"}.</> : "Meta batida."}
+    <Card {...cardIcon("saving", "PiggyBank")} title={saveStart ? `Chegar a ${money(target)} guardados` : `Guardar ${money(target)} em ${YEAR}`} className={className}
+      aside={<IconButton icon={Pencil} label="Editar partida e meta da reserva" onClick={() => setEditing(true)} className="-my-2 -mr-2" />}>
+      <Big value={money(plan.have)}>{plan.percent}% do caminho</Big>
+      <Bar percent={plan.percent} label="Dinheiro guardado" color={areaOf("dinheiro").color} />
+      <dl className="flex justify-between gap-4 text-sm">
+        <div><dt className="text-[var(--mute)]">Partida</dt><dd className="text-[var(--ink)] tabular-nums">{money(saveStart)}</dd></div>
+        <div className="text-right"><dt className="text-[var(--mute)]">Meta</dt><dd className="text-[var(--ink)] tabular-nums">{money(target)}</dd></div>
+      </dl>
+      {editing && (
+        <Modal title="Sua reserva" subtitle="Onde estou é a partida mais o que você lançar em “Guardei”." onClose={() => setEditing(false)}>
+          <Field label="Ponto de partida (R$)"><NumberInput value={saveStart} onChange={setTarget("saveStart")} /></Field>
+          <p className="text-sm text-[var(--mute)]">Onde estou: <strong className="text-[var(--ink)]">{money(plan.have)}</strong></p>
+          <Field label="Onde quero chegar (R$)"><NumberInput value={target} onChange={setTarget("save")} /></Field>
+          <Button kind="main" onClick={() => setEditing(false)}>Pronto</Button>
+        </Modal>
+      )}
+      <p className="text-[var(--ink)]">
+        {plan.left ? <>Para bater a meta: <strong className="text-[var(--ink)]">{money(plan.perMonth)}</strong> por mês, {plan.months ? `em ${plural(plan.months, "mês", "meses")}` : "ainda faltando"}.</> : "Meta batida."}
       </p>
       <form onSubmit={submit} className="flex gap-2">
         <input type="number" min="0.01" step="0.01" inputMode="decimal" aria-label="Quanto guardou hoje, em reais" placeholder="Quanto guardou?" value={draft} onChange={(e) => setDraft(e.target.value)} className={inputClass} />
@@ -2088,11 +2164,11 @@ function SourceDialog({ source, onClose }) {
         <>
           <Field label="Meta de faturamento por mês (R$)"><NumberInput value={draft.target} onChange={(target) => change({ target })} /></Field>
           <div>
-            <p className="mb-2 text-sm text-zinc-400">Cor</p>
+            <p className="mb-2 text-sm text-[var(--mute)]">Cor</p>
             <div role="group" aria-label="Cor" className="grid grid-cols-5 gap-2 sm:grid-cols-10">
               {Object.entries(COLORS).map(([color, label]) => (
                 <button key={color} type="button" aria-label={label} title={label} aria-pressed={draft.color === color} onClick={() => change({ color })}
-                  className={`flex h-11 cursor-pointer items-center justify-center rounded-xl text-[#0a0a0a] ${ring}`} style={{ backgroundColor: color }}>
+                  className={`flex h-11 cursor-pointer items-center justify-center rounded-md text-[#111] ${ring}`} style={{ backgroundColor: color }}>
                   {draft.color === color && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
                 </button>
               ))}
@@ -2147,7 +2223,7 @@ function IncomeCard({ source, month }) {
       <Bar percent={percentOf(now.income, source.target)} label={`Meta de faturamento ${source.name}`} color={source.color} />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
         {[[current ? "No ritmo atual" : "Fechou em", projection], ["Mês anterior", before.income], ["Resultado do mês", now.income - now.spent], [`Em ${month.slice(0, 4)}`, year]].map(([label, value]) => (
-          <div key={label}><dt className="text-zinc-400">{label}</dt><dd className="font-semibold text-zinc-100 tabular-nums">{money(value)}</dd></div>
+          <div key={label}><dt className="text-[var(--mute)]">{label}</dt><dd className="font-semibold text-[var(--ink)] tabular-nums">{money(value)}</dd></div>
         ))}
       </dl>
       {editing && <SourceDialog source={source} onClose={() => setEditing(false)} />}
@@ -2192,7 +2268,7 @@ function MoneyForm({ month, entry, onDone }) {
         <div className="grid grid-cols-3 gap-2">
           {Object.entries(ENTRY_TYPES).map(([type, label]) => (
             <button key={type} type="button" aria-pressed={draft.type === type} onClick={() => setType(type)}
-              className={`min-h-11 cursor-pointer rounded-xl text-sm font-semibold ${draft.type === type ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
+              className={`min-h-11 cursor-pointer rounded-md text-sm font-semibold ${draft.type === type ? "bg-[var(--ink)] text-[var(--bg)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>{label}</button>
           ))}
         </div>
         <Field label="Valor (R$)"><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={draft.amount} onChange={set("amount")} placeholder="0,00" className={inputClass} /></Field>
@@ -2233,7 +2309,7 @@ function CategoryManager({ onClose }) {
     <Modal title="Categorias" subtitle="Toque em uma para renomear, trocar o ícone ou excluir." onClose={onClose}>
       {[["out", "Saídas"], ["in", "Entradas"], ["save", "Guardado"]].map(([type, label]) => (
         <section key={type}>
-          <h3 className="mb-2 text-sm text-zinc-400">{label}</h3>
+          <h3 className="mb-2 text-sm text-[var(--mute)]">{label}</h3>
           <div className="flex flex-wrap gap-2">
             {state.categories[type].map((category) => {
               const Icon = iconOf(category.icon);
@@ -2261,16 +2337,16 @@ function BanksCard({ entries, className }) {
         const saved = total(b.id, "save");
         return (
           <div key={b.id} className="flex items-center gap-3">
-            <Icon className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <Icon className="h-5 w-5 shrink-0 text-[var(--mute)]" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="break-words text-zinc-100">{b.name}</p>
-              <p className="text-sm text-zinc-400 tabular-nums">entrou {money(total(b.id, "in"))}, saiu {money(total(b.id, "out"))}{saved > 0 && `, guardado ${money(saved)}`}</p>
+              <p className="break-words text-[var(--ink)]">{b.name}</p>
+              <p className="text-sm text-[var(--mute)] tabular-nums">entrou {money(total(b.id, "in"))}, saiu {money(total(b.id, "out"))}{saved > 0 && `, guardado ${money(saved)}`}</p>
             </div>
             {!b.archived && <IconButton icon={Pencil} label={`Editar ou excluir ${b.name}`} onClick={() => setOpen({ bank: b })} />}
           </div>
         );
       })}
-      {!banks.length && <p className="text-sm text-zinc-400">Cadastre os bancos que você usa para separar os lançamentos.</p>}
+      {!banks.length && <p className="text-sm text-[var(--mute)]">Cadastre os bancos que você usa para separar os lançamentos.</p>}
       <Button className="mt-auto" onClick={() => setOpen({})}><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar banco</Button>
       {open && <BankDialog {...open} onClose={() => setOpen(null)} />}
     </Card>
@@ -2289,13 +2365,13 @@ function EntriesCard({ entries, month, className }) {
           const label = e.note || e.category;
           return (
             <div key={e.id} className="flex items-center gap-2 py-1 sm:gap-3">
-              <span className="w-6 shrink-0 text-sm text-zinc-400 tabular-nums">{e.date.slice(8)}</span>
+              <span className="w-6 shrink-0 text-sm text-[var(--mute)] tabular-nums">{e.date.slice(8)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-zinc-100">{label}</span>
-                <span className="block text-sm text-zinc-400">{[originName(state, e.origin), e.category, bankName(state, e.bank)].filter(Boolean).join(", ")}</span>
-                <span className={`block text-sm tabular-nums sm:hidden ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
+                <span className="block break-words text-[var(--ink)]">{label}</span>
+                <span className="block text-sm text-[var(--mute)]">{[originName(state, e.origin), e.category, bankName(state, e.bank)].filter(Boolean).join(", ")}</span>
+                <span className={`block text-sm tabular-nums sm:hidden ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-[var(--ink)]"}`}>{sign[e.type]}{money(e.amount)}</span>
               </span>
-              <span className={`hidden text-sm tabular-nums sm:block ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-zinc-300"}`}>{sign[e.type]}{money(e.amount)}</span>
+              <span className={`hidden text-sm tabular-nums sm:block ${e.type === "in" ? "font-semibold text-[var(--ok)]" : "text-[var(--ink)]"}`}>{sign[e.type]}{money(e.amount)}</span>
               <span className="flex shrink-0">
                 <IconButton icon={Pencil} label={`Editar ${label}`} onClick={() => setEditing(e)} />
                 <IconButton icon={Trash2} label={`Excluir ${label}`} onClick={() => update((s) => ({ ...s, money: s.money.filter((x) => x.id !== e.id) }))} />
@@ -2303,7 +2379,7 @@ function EntriesCard({ entries, month, className }) {
             </div>
           );
         })}
-        {!entries.length && <p className="text-sm text-zinc-400">Nenhum lançamento neste mês.</p>}
+        {!entries.length && <p className="text-sm text-[var(--mute)]">Nenhum lançamento neste mês.</p>}
       </div>
       {editing && (
         <Modal title="Corrigir lançamento" onClose={() => setEditing(null)}>
@@ -2325,7 +2401,7 @@ function MoneyView() {
   const categories = Object.entries(outs.reduce((all, e) => ({ ...all, [e.category]: (all[e.category] ?? 0) + e.amount }), {})).sort((a, b) => b[1] - a[1]);
   const year = month.slice(0, 4);
   const saved = Array.from({ length: 12 }, (_, i) => `${year}-${pad(i + 1)}`).map((k) => ({ month: k, value: moneyOf(state, k).saved }));
-  const goal = state.targets.save / 12;
+  const goal = Math.max(0, state.targets.save - state.targets.saveStart) / 12;
   const scale = Math.max(1, goal, ...saved.map((x) => x.value));
   const removed = state.sources.filter((x) => x.archived);
   return (
@@ -2339,28 +2415,26 @@ function MoneyView() {
           <div className="mt-auto">
             <div className="relative grid h-40 grid-cols-12 items-end gap-1.5">
               {saved.map((x) => (
-                <motion.div key={x.month} title={`${monthName(x.month)}: ${money(x.value)}`} className="min-h-0.5 rounded-md" initial={{ height: 0 }} animate={{ height: `${(x.value / scale) * 100}%` }}
-                  style={{ backgroundColor: x.value >= goal && x.value > 0 ? "var(--ok)" : "rgba(255,255,255,.22)" }} />
+                <motion.div key={x.month} title={`${monthName(x.month)}: ${money(x.value)}`} className="min-h-0.5 rounded-sm" initial={{ height: 0 }} animate={{ height: `${(x.value / scale) * 100}%` }}
+                  style={{ backgroundColor: x.value >= goal && x.value > 0 ? "var(--ok)" : "var(--edge)" }} />
               ))}
               {goal > 0 && <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[var(--hi)]" style={{ bottom: `${(goal / scale) * 100}%` }} />}
             </div>
             <div className="mt-2 grid grid-cols-12 gap-1.5 text-center text-xs">
-              {saved.map((x) => <span key={x.month} className={x.month === month ? "font-semibold text-[var(--hi)]" : "text-zinc-400"}>{format(`${x.month}-01`, { month: "short" }).slice(0, 3)}<span className="sr-only">: {money(x.value)}</span></span>)}
+              {saved.map((x) => <span key={x.month} className={x.month === month ? "font-semibold text-[var(--hi)]" : "text-[var(--mute)]"}>{format(`${x.month}-01`, { month: "short" }).slice(0, 3)}<span className="sr-only">: {money(x.value)}</span></span>)}
             </div>
           </div>
         </Card>
       </Grid>
 
-      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Fontes de faturamento</h2>
-      <Grid className={trio}>
+      <Section title="Fontes de faturamento">
+        <Button onClick={() => setDialog("source")}><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar fonte</Button>
+      </Section>
+      <Grid className="md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
         {activeSources(state).map((x) => <IncomeCard key={x.id} source={x} month={month} />)}
-        <motion.button type="button" variants={cardMotion} onClick={() => setDialog("source")}
-          className={`flex min-h-24 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 p-5 font-semibold text-zinc-100 transition-colors hover:border-[var(--hi)] ${ring}`}>
-          <Plus className="h-5 w-5" aria-hidden="true" /> Adicionar fonte
-        </motion.button>
       </Grid>
       {removed.length > 0 && (
-        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-[var(--mute)]">
           Excluídas, com histórico guardado:
           {removed.map((x) => (
             <Button key={x.id} onClick={() => update((s) => ({ ...s, sources: s.sources.map((y) => (y.id === x.id ? { ...y, archived: false } : y)) }))}>
@@ -2370,7 +2444,7 @@ function MoneyView() {
         </p>
       )}
 
-      <h2 className="mt-8 mb-4 text-lg font-semibold text-zinc-50">Movimento do mês</h2>
+      <Section title="Movimento do mês" />
       <Grid className="md:grid-cols-2 xl:grid-cols-6">
         <Card {...cardIcon("new", "Plus")} title="Novo lançamento" className="xl:col-span-2"><MoneyForm key={month} month={month} /></Card>
         <EntriesCard entries={m.entries} month={month} className="xl:col-span-4" />
@@ -2382,14 +2456,14 @@ function MoneyView() {
             return (
               <div key={name}>
                 <div className="mb-1.5 flex justify-between gap-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-2 text-zinc-100"><Icon className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" /><span className="min-w-0 break-words">{name}</span></span>
-                  <span className="shrink-0 text-zinc-400 tabular-nums">{money(value)}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-[var(--ink)]"><Icon className="h-4 w-4 shrink-0 text-[var(--mute)]" aria-hidden="true" /><span className="min-w-0 break-words">{name}</span></span>
+                  <span className="shrink-0 text-[var(--mute)] tabular-nums">{money(value)}</span>
                 </div>
                 <Bar percent={percentOf(value, totalOut)} label={name} color="var(--hi)" thin />
               </div>
             );
           })}
-          {!categories.length && <p className="text-sm text-zinc-400">Nenhum gasto lançado neste mês.</p>}
+          {!categories.length && <p className="text-sm text-[var(--mute)]">Nenhum gasto lançado neste mês.</p>}
           {state.tips.money && <Tip id="money" />}
           <Button className="mt-auto" onClick={() => setDialog("categories")}><Pencil className="h-4 w-4" aria-hidden="true" /> Editar categorias e ícones</Button>
         </Card>
@@ -2419,7 +2493,7 @@ function ReviewView() {
         <Stepper label={monthName(month)} onPrevious={() => setMonth(addMonths(month, -1))} onNext={() => setMonth(addMonths(month, 1))} />
       </PageTitle>
       <Grid className="lg:grid-cols-5">
-        <Card className="lg:col-span-2" icon={BarChart3} title="O que os números dizem">
+        <Card className="lg:col-span-2" title="O que os números dizem">
           <div className="grid grid-cols-2 gap-6">
             <Stat value={`${stats.average}%`} label="consistência média" />
             <Stat value={`${tasks.filter((t) => t.done).length}/${tasks.length}`} label="tarefas feitas" />
@@ -2429,29 +2503,29 @@ function ReviewView() {
           {scored.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {scored.map(([k, x]) => (
-                <button key={k} type="button" onClick={() => setMonth(k)} aria-pressed={k === month} className={`min-h-11 cursor-pointer rounded-xl px-3 text-sm ${k === month ? "bg-zinc-100 font-semibold text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>
+                <button key={k} type="button" onClick={() => setMonth(k)} aria-pressed={k === month} className={`min-h-11 cursor-pointer rounded-md px-3 text-sm ${k === month ? "bg-[var(--ink)] font-semibold text-[var(--bg)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>
                   {format(`${k}-01`, { month: "short" }).replace(".", "")}: nota {x.score}
                 </button>
               ))}
             </div>
           )}
           {hasData && ranked.length > 1 && (
-            <div className="flex flex-col gap-2 text-zinc-300">
-              <p>Mais forte: <strong className="text-zinc-50">{ranked[0].label}</strong>, {ranked[0].percent}% dos dias.</p>
-              <p>Pede atenção: <strong className="text-zinc-50">{ranked.at(-1).label}</strong>, {ranked.at(-1).percent}% dos dias.</p>
+            <div className="flex flex-col gap-2 text-[var(--ink)]">
+              <p>Mais forte: <strong className="text-[var(--ink)]">{ranked[0].label}</strong>, {ranked[0].percent}% dos dias.</p>
+              <p>Pede atenção: <strong className="text-[var(--ink)]">{ranked.at(-1).label}</strong>, {ranked.at(-1).percent}% dos dias.</p>
             </div>
           )}
         </Card>
-        <Card className="lg:col-span-3" icon={FileText} title="Sua revisão" ask={{ title: "Revisão do mês", tip: `review-${month}`, question: `Faça a revisão de ${monthName(month)}: o que funcionou, o que travou e a única mudança para o próximo mês.` }}>
+        <Card className="lg:col-span-3" title="Sua revisão" ask={{ title: "Revisão do mês", tip: `review-${month}`, question: `Faça a revisão de ${monthName(month)}: o que funcionou, o que travou e a única mudança para o próximo mês.` }}>
           {[["good", "O que funcionou"], ["stuck", "O que travou"], ["next", "Uma coisa para repetir ou mudar"]].map(([field, label]) => (
             <Field key={field} label={label}><textarea rows={3} value={review[field]} onChange={(e) => patch({ [field]: e.target.value })} className={`${inputClass} resize-y leading-relaxed`} /></Field>
           ))}
           <div>
-            <p className="mb-2 text-sm text-zinc-400">Minha nota para o mês</p>
+            <p className="mb-2 text-sm text-[var(--mute)]">Minha nota para o mês</p>
             <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
               {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
                 <button key={n} type="button" aria-pressed={review.score === n} aria-label={`Nota ${n}`} onClick={() => patch({ score: review.score === n ? 0 : n })}
-                  className={`h-11 cursor-pointer rounded-xl text-sm font-semibold tabular-nums transition-colors ${review.score === n ? "bg-[var(--ok)] text-[#0a0a0a]" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{n}</button>
+                  className={`h-11 cursor-pointer rounded-md text-sm font-semibold tabular-nums transition-colors ${review.score === n ? "bg-[var(--ok)] text-[var(--on)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>{n}</button>
               ))}
             </div>
           </div>
@@ -2463,7 +2537,7 @@ function ReviewView() {
 }
 
 /* ========================================================================== */
-/* 11. Do seu jeito                                                           */
+/* 11. Ajustes                                                           */
 /* ========================================================================== */
 
 function HabitDialog({ habit, onClose }) {
@@ -2488,7 +2562,7 @@ function HabitDialog({ habit, onClose }) {
             <div className="grid grid-cols-2 gap-2">
               {[["check", "Marcar feito"], ["count", "Somar até a meta"]].map(([kind, label]) => (
                 <button key={kind} type="button" aria-pressed={draft.kind === kind} onClick={() => change(kind === "check" ? { kind, target: 1, step: 1 } : { kind, target: 30, step: 10 })}
-                  className={`min-h-11 cursor-pointer rounded-xl px-2 text-sm font-semibold ${draft.kind === kind ? "bg-zinc-100 text-zinc-950" : "bg-white/5 text-zinc-300 hover:bg-white/10"} ${ring}`}>{label}</button>
+                  className={`min-h-11 cursor-pointer rounded-md px-2 text-sm font-semibold ${draft.kind === kind ? "bg-[var(--ink)] text-[var(--bg)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>{label}</button>
               ))}
             </div>
           )}
@@ -2516,10 +2590,10 @@ function HabitsCard() {
           return (
             <div key={h.id} className="flex min-w-0 items-center gap-1">
               <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-3 text-zinc-100"><h.icon className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden="true" /><span className="min-w-0 break-words">{h.label}</span></span>
+                <span className="flex min-w-0 items-center gap-3 text-[var(--ink)]"><h.icon className="h-5 w-5 shrink-0 text-[var(--mute)]" aria-hidden="true" /><span className="min-w-0 break-words">{h.label}</span></span>
                 <input type="checkbox" role="switch" className="peer sr-only" checked={on} onChange={() => update((s) => ({ ...s, cards: { ...s.cards, [h.id]: !on } }))} />
-                <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 rounded-full p-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${on ? "justify-end bg-[var(--ok)]" : "bg-white/15"}`}>
-                  <motion.span layout className="h-5 w-5 rounded-full bg-white" />
+                <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 rounded-full p-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--hi)] ${on ? "justify-end bg-[var(--ok)]" : "bg-[var(--line)]"}`}>
+                  <motion.span layout className={`h-5 w-5 rounded-full ${on ? "bg-[var(--on)]" : "bg-[var(--mute)]"}`} />
                 </span>
               </label>
               {h.custom && <IconButton icon={Pencil} label={`Editar ou excluir ${h.label}`} onClick={() => setOpen({ habit: h.custom })} />}
@@ -2527,7 +2601,7 @@ function HabitsCard() {
           );
         })}
       </div>
-      <Button kind="main" className="mt-auto" onClick={() => setOpen({})}><Plus className="h-4 w-4" aria-hidden="true" /> Criar novo card</Button>
+      <Button kind="main" className="self-start" onClick={() => setOpen({})}><Plus className="h-4 w-4" aria-hidden="true" /> Criar novo card</Button>
       {open && <HabitDialog {...open} onClose={() => setOpen(null)} />}
     </Card>
   );
@@ -2545,9 +2619,9 @@ function AppCard() {
       {desktop.action && (
         <Button kind="main" onClick={click}><Download className="h-4 w-4" aria-hidden="true" /> {desktop.action === "open" ? "Abrir o app" : "Instalar como app"}</Button>
       )}
-      {!desktop.action && !desktop.inApp && <p className="text-zinc-300">Para instalar, abra este planner no app do Claude para Mac ou Windows e volte a esta tela.</p>}
-      <p className="text-sm text-zinc-400">No app, os atalhos ⌘1 a ⌘7 (Mac) trocam de tela.</p>
-      <p role="status" className="text-sm text-zinc-300">{note}</p>
+      {!desktop.action && !desktop.inApp && <p className="text-[var(--ink)]">Para instalar, abra este planner no app do Claude para Mac ou Windows e volte a esta tela.</p>}
+      <p className="text-sm text-[var(--mute)]">No app, os atalhos ⌘1 a ⌘7 (Mac) trocam de tela.</p>
+      <p role="status" className="text-sm text-[var(--ink)]">{note}</p>
     </Card>
   );
 }
@@ -2587,11 +2661,11 @@ function SettingsView() {
     ["sleep", "Sono (horas por noite)"], ["water", "Água (ml por dia)"], ["workout", "Treinos por semana"], ["protein", "Proteína (g por dia)"],
     ["deep", "Foco profundo (min por dia)"], ["reading", "Leitura (páginas por dia)"], ["posts", "Robotizz: peças por semana"], ["leads", "Robotizz: leads por semana"],
     ["visits", "Dejavite: visitas por semana"], ["quotes", "Dejavite: orçamentos por semana"],
-    ["save", "Guardar no ano (R$)"], ["spend", "Gastos pessoais por mês (R$)"],
+    ["saveStart", "Reserva: ponto de partida (R$)"], ["save", "Reserva: onde quero chegar (R$)"], ["spend", "Gastos pessoais por mês (R$)"],
   ];
   return (
     <>
-      <PageTitle title="Do seu jeito" subtitle="Ligue só o que você vai usar de verdade" />
+      <PageTitle title="Ajustes" />
       <Grid className="lg:grid-cols-2">
         <Card title="Você">
           <Field label="Como quer ser chamado"><input value={state.name} onChange={(e) => update((s) => ({ ...s, name: e.target.value }))} placeholder="Seu nome" className={inputClass} /></Field>
@@ -2600,8 +2674,8 @@ function SettingsView() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {Object.entries(THEMES).map(([id, theme]) => (
               <button key={id} type="button" aria-pressed={state.theme === id} onClick={() => update((s) => ({ ...s, theme: id, accent: null }))}
-                className={`cursor-pointer rounded-xl border p-3 text-left text-sm font-medium text-zinc-100 ${state.theme === id ? "border-[var(--hi)]" : "border-white/10 hover:border-white/25"} ${ring}`} style={{ backgroundColor: theme.bg }}>
-                <span className="mb-2 flex gap-1.5" aria-hidden="true">{[theme.card, theme.ok, theme.hi].map((c) => <span key={c} className="h-5 w-5 rounded-full border border-white/10" style={{ backgroundColor: c }} />)}</span>
+                className={`cursor-pointer rounded-md border p-3 text-left text-sm font-medium ${state.theme === id ? "border-[var(--hi)] ring-1 ring-[var(--hi)]" : "border-[var(--edge)] hover:border-[var(--mute)]"} ${ring}`} style={{ backgroundColor: theme.bg, color: theme.light ? "#161616" : "#f4f4f5" }}>
+                <span className="mb-2 flex gap-1.5" aria-hidden="true">{[theme.ok, theme.hi].map((c) => <span key={c} className="h-5 w-5" style={{ backgroundColor: c }} />)}</span>
                 {theme.label}
               </button>
             ))}
@@ -2609,14 +2683,14 @@ function SettingsView() {
           <div className="grid grid-cols-2 gap-3">
             {[["ok", "Cor do progresso"], ["hi", "Cor dos destaques"]].map(([key, label]) => (
               <Field key={key} label={label}>
-                <input type="color" value={(state.accent ?? THEMES[state.theme])[key]} className={`h-11 w-full cursor-pointer rounded-xl border border-white/10 bg-[var(--bg)] p-1.5 ${ring}`}
+                <input type="color" value={(state.accent ?? THEMES[state.theme])[key]} className={`h-11 w-full cursor-pointer rounded-md border border-[var(--line)] bg-[var(--bg)] p-1.5 ${ring}`}
                   onChange={(e) => { const color = e.target.value; update((s) => ({ ...s, accent: { ok: THEMES[s.theme].ok, hi: THEMES[s.theme].hi, ...s.accent, [key]: color } })); }} />
               </Field>
             ))}
           </div>
           {state.accent
             ? <Button onClick={() => update((s) => ({ ...s, accent: null }))}><Undo2 className="h-4 w-4" aria-hidden="true" /> Voltar às cores do tema</Button>
-            : <p className="text-sm text-zinc-400">Cores escuras demais são clareadas para o texto continuar legível.</p>}
+            : <p className="text-sm text-[var(--mute)]">Se a cor escolhida ficar difícil de ler sobre o fundo, ela é ajustada.</p>}
         </Card>
         <HabitsCard />
         <Card title="Alvos" subtitle="Valem para todos os dias, inclusive os passados">
@@ -2633,7 +2707,7 @@ function SettingsView() {
             <ConfirmButton confirm="Trocar pelo exemplo?" onConfirm={() => { const next = sampleState(); replace((s) => ({ ...next, ...Object.fromEntries(["name", "theme", "accent", "icons", "habits", "cards", "sources", "categories", "banks"].map((k) => [k, s[k]])) }), "Exemplo restaurado."); }}>Restaurar exemplo</ConfirmButton>
           </div>
           <input ref={fileInput} type="file" accept=".json,application/json" onChange={importJson} className="hidden" aria-label="Arquivo do planner" />
-          <div role="status" className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-zinc-300">
+          <div role="status" className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--ink)]">
             {message}
             {backup && <Button onClick={() => { update(() => backup); setBackup(null); setMessage("Desfeito."); }}><Undo2 className="h-4 w-4" aria-hidden="true" /> Desfazer</Button>}
           </div>
@@ -2704,7 +2778,7 @@ function AskDialog({ topic, onClose, sample }) {
     const { goal } = topic;
     const last = addDays(today, goal ? 60 : 7);
     const request = goal
-      ? `Monte um plano de ação com 4 a 6 passos concretos e verificáveis, em ordem, para a meta "${goal.title}" (${number(goalValue(state, goal, today))} de ${number(goal.target)} ${goal.unit}). Distribua as datas entre ${today} e ${last}, com o primeiro passo nos próximos 3 dias, sem repetir nem colidir com a agenda.`
+      ? `Monte um plano de ação com 4 a 6 passos concretos e verificáveis, em ordem, para a meta "${goal.title}" (${goalSummary(state, goal, today)}). Distribua as datas entre ${today} e ${last}, com o primeiro passo nos próximos 3 dias, sem repetir nem colidir com a agenda.`
       : `Sugira de 3 a 6 tarefas novas, entre ${today} e ${last}, que não repitam nem colidam com a agenda.`;
     const list = await sample.json(prompt(
       `${request} Responda só com um array JSON neste formato: [{"date":"${today}","time":"08:00","title":"texto curto","area":"robotizz"}]. Áreas permitidas: ${AREAS.map((a) => a.id).join(", ")}.`
@@ -2737,33 +2811,33 @@ function AskDialog({ topic, onClose, sample }) {
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} onClick={(e) => e.target === dialog.current && onClose()}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[var(--card)] p-0 text-zinc-100 backdrop:bg-black/70">
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--card)] p-0 text-[var(--ink)] backdrop:bg-black/70">
       <div className="flex flex-col gap-4 p-5 sm:p-6">
         <header className="flex items-start justify-between gap-3">
-          <div><h2 id={titleId} className="text-xl font-semibold text-zinc-50">{topic.title}</h2>
-            <p className="mt-1 text-sm text-zinc-400">A pergunta vai junto com seus registros recentes, metas, agenda e dinheiro do mês.</p></div>
+          <div><h2 id={titleId} className="text-xl font-semibold text-[var(--ink)]">{topic.title}</h2>
+            <p className="mt-1 text-sm text-[var(--mute)]">A pergunta vai junto com seus registros recentes, metas, agenda e dinheiro do mês.</p></div>
           <IconButton icon={X} label="Fechar" onClick={onClose} />
         </header>
         <textarea aria-label="Sua pergunta" rows={3} value={question} onChange={(e) => setQuestion(e.target.value)} className={`${inputClass} resize-none leading-relaxed`} />
         <div className="flex flex-wrap gap-2">
-          {sample && !busy && <Button kind={topic.goal ? "soft" : "main"} className={topic.goal ? "order-1" : ""} onClick={askText} disabled={!question.trim()}><Sparkles className="h-4 w-4" aria-hidden="true" /> Perguntar</Button>}
+          {sample && !busy && <Button kind={topic.goal ? "soft" : "main"} className={topic.goal ? "order-1" : ""} onClick={askText} disabled={!question.trim()}>Perguntar</Button>}
           {sample && !busy && (topic.tasks || topic.goal) && <Button kind={topic.goal ? "main" : "soft"} onClick={askTasks} disabled={!question.trim()}>{topic.goal ? "Criar plano" : "Sugerir tarefas"}</Button>}
           {busy && <Button onClick={() => controller.current.abort()}>Parar</Button>}
           <Button kind={sample ? "soft" : "main"} className="order-2" onClick={copy}>Copiar pergunta</Button>
         </div>
         <div aria-live="polite" className="flex flex-col gap-3">
-          {busy && !answer && <p className="text-zinc-400">Pensando…</p>}
-          {answer && <p className="rounded-xl bg-white/5 p-4 leading-relaxed whitespace-pre-line">{answer}</p>}
-          {note && <p className="text-sm text-zinc-300">{note}</p>}
+          {busy && !answer && <p className="text-[var(--mute)]">Pensando…</p>}
+          {answer && <p className="rounded-md bg-[var(--wash)] p-4 leading-relaxed whitespace-pre-line">{answer}</p>}
+          {note && <p className="text-sm text-[var(--ink)]">{note}</p>}
         </div>
         {manual && <textarea readOnly rows={6} value={manual} aria-label="Pergunta para copiar" onFocus={(e) => e.target.select()} className={`${inputClass} text-sm`} />}
         {answer && !busy && <Button onClick={() => { update((s) => ({ ...s, tips: { ...s.tips, [topic.tip]: answer } })); onClose(); }}>{topic.goal ? "Fixar na meta" : "Fixar como dica no card"}</Button>}
         {suggestions.length > 0 && (
           <div className="flex flex-col gap-1">
             {suggestions.map((t) => (
-              <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 py-2">
+              <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-[var(--wash)] px-4 py-2">
                 <input type="checkbox" checked={t.chosen} onChange={() => setSuggestions(suggestions.map((x) => (x.id === t.id ? { ...x, chosen: !x.chosen } : x)))} className="h-5 w-5 accent-[var(--ok)]" />
-                <span className="min-w-0"><span className="block break-words">{t.title}</span><span className="text-sm text-zinc-400">{weekdayShort(t.date)}, {shortDate(t.date)} {t.time}, {areaOf(t.area).label}</span></span>
+                <span className="min-w-0"><span className="block break-words">{t.title}</span><span className="text-sm text-[var(--mute)]">{weekdayShort(t.date)}, {shortDate(t.date)} {t.time}, {areaOf(t.area).label}</span></span>
               </label>
             ))}
             <Button kind="main" className="mt-2" onClick={addSuggestions} disabled={!suggestions.some((t) => t.chosen)}>{topic.goal ? "Usar este plano" : "Adicionar à semana"}</Button>
@@ -2781,7 +2855,7 @@ function AskDialog({ topic, onClose, sample }) {
 function SyncStatus({ sync, retry }) {
   const label = { cloud: "Salvo na sua conta", saving: "Salvando…", local: "Salvo neste navegador", offline: "Só neste aparelho", error: "Não salvou ainda" }[sync];
   return (
-    <p role="status" className={`text-sm ${sync === "error" ? "text-red-300" : "text-zinc-400"}`}>
+    <p role="status" className={`text-sm ${sync === "error" ? "text-[var(--warn)]" : "text-[var(--mute)]"}`}>
       {label}
       {sync === "error" && <button type="button" onClick={retry} className={`ml-2 cursor-pointer rounded underline underline-offset-4 ${ring}`}>Tentar de novo</button>}
     </p>
@@ -2789,31 +2863,42 @@ function SyncStatus({ sync, retry }) {
 }
 
 function Navigation({ view, go, name, sync, retry }) {
+  const [more, setMore] = useState(false);
+  const rest = VIEWS.filter((v) => !v.tab);
+  const tab = (active) => `flex h-16 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-[13px] ${active ? "font-bold text-[var(--hi)]" : "text-[var(--mute)]"} ${ring}`;
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-white/5 px-4 py-8 lg:flex">
-        <div className="px-3">
-          <p className="text-xl font-semibold tracking-tight text-zinc-50">Planner {YEAR}</p>
-          <p className="mt-1 text-sm break-words text-zinc-400">{name || "30 min para organizar seu ano"}</p>
-        </div>
-        <nav aria-label="Telas" className="mt-8 flex flex-col gap-1">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col py-10 pl-8 lg:flex">
+        <p className={`text-5xl leading-none text-[var(--ink)] ${display}`}><span className="sr-only">Planner </span>{YEAR}</p>
+        {name && <p className="mt-2 text-sm break-words text-[var(--mute)]">{name}</p>}
+        <nav aria-label="Telas" className="mt-10 flex flex-col">
           {VIEWS.map((v) => (
             <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? "page" : undefined}
-              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-left font-medium transition-colors ${view === v.id ? "bg-white/10 text-zinc-50" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"} ${ring}`}>
-              <v.icon className={`h-5 w-5 ${view === v.id ? "text-[var(--hi)]" : ""}`} aria-hidden="true" />{v.label}
-            </button>
+              className={`min-h-11 cursor-pointer text-left text-lg transition-colors ${view === v.id ? "font-extrabold text-[var(--hi)]" : "text-[var(--mute)] hover:text-[var(--ink)]"} ${ring}`}>{v.label}</button>
           ))}
         </nav>
-        <div className="mt-auto px-3"><SyncStatus sync={sync} retry={retry} /></div>
+        <div className="mt-auto"><SyncStatus sync={sync} retry={retry} /></div>
       </aside>
-      <nav aria-label="Telas" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-7 border-t border-white/10 bg-[var(--card)] pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {VIEWS.map((v) => (
-          <button key={v.id} type="button" onClick={() => go(v.id)} aria-label={v.label} aria-current={view === v.id ? "page" : undefined}
-            className={`flex h-15 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium ${view === v.id ? "text-[var(--hi)]" : "text-zinc-400"} ${ring}`}>
+      <nav aria-label="Telas" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t-2 border-[var(--ink)] bg-[var(--bg)] pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {VIEWS.filter((v) => v.tab).map((v) => (
+          <button key={v.id} type="button" onClick={() => go(v.id)} aria-label={v.label} aria-current={view === v.id ? "page" : undefined} className={tab(view === v.id)}>
             <v.icon className="h-5 w-5" aria-hidden="true" />{v.short}
           </button>
         ))}
+        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className={tab(rest.some((v) => v.id === view))}><Menu className="h-5 w-5" aria-hidden="true" />Mais</button>
       </nav>
+      {more && (
+        <Modal title="Mais telas" onClose={() => setMore(false)}>
+          <div className="flex flex-col">
+            {rest.map((v) => (
+              <button key={v.id} type="button" onClick={() => { setMore(false); go(v.id); }} aria-current={view === v.id ? "page" : undefined}
+                className={`flex min-h-14 cursor-pointer items-center gap-3 border-t border-[var(--line)] text-left text-lg ${view === v.id ? "font-bold text-[var(--hi)]" : ""} ${ring}`}>
+                <v.icon className="h-5 w-5" aria-hidden="true" />{v.label}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
@@ -2826,8 +2911,8 @@ function LoadingScreen({ onSkip }) {
   }, []);
   return (
     <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-2xl font-semibold text-zinc-50">Planner {YEAR}</p>
-      <p className="max-w-sm text-zinc-400">{slow ? "Ainda não consegui abrir seus dados. Continuo tentando. Se seguir agora, o que você registrar fica só neste aparelho." : "Abrindo seus dados…"}</p>
+      <p className="text-2xl font-semibold text-[var(--ink)]">Planner {YEAR}</p>
+      <p className="max-w-sm text-[var(--mute)]">{slow ? "Ainda não consegui abrir seus dados. Continuo tentando. Se seguir agora, o que você registrar fica só neste aparelho." : "Abrindo seus dados…"}</p>
       {slow && <Button onClick={onSkip}>Usar só neste aparelho</Button>}
     </div>
   );
@@ -2859,18 +2944,18 @@ export default function App() {
   const desktop = useDesktop(go);
   const date = picked ?? today;
   const setDate = (key) => setPicked(key >= today ? null : key);
-  const theme = paletteOf(state);
+  const palette = paletteOf(state);
+  useEffect(() => { document.body.style.backgroundColor = palette["--bg"]; }, [palette["--bg"]]);
   const Screen = SCREENS[view];
 
   return (
     <MotionConfig reducedMotion="user">
       <Planner.Provider value={{ state, update, today, date, setDate, area, go, desktop, ask: setTopic }}>
-        <div className="min-h-dvh bg-[var(--bg)] font-sans text-zinc-100 antialiased"
-          style={{ "--bg": theme.bg, "--card": theme.card, "--ok": theme.ok, "--hi": theme.hi }}>
+        <div className="min-h-dvh bg-[var(--bg)] text-[var(--ink)] antialiased" style={{ ...palette, fontFamily: FONT }}>
           {sync === "loading" ? <LoadingScreen onSkip={useOnlyHere} /> : (
-            <div className="mx-auto flex max-w-[1600px]">
+            <div className="mx-auto flex max-w-[1400px]">
               <Navigation view={view} go={go} name={state.name.trim()} sync={sync} retry={retry} />
-              <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-8 sm:pt-10 lg:pb-12">
+              <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-8 sm:pt-10 lg:px-12 lg:pb-16">
                 <Screen key={view} />
                 <div className="mt-8 lg:hidden"><SyncStatus sync={sync} retry={retry} /></div>
               </main>

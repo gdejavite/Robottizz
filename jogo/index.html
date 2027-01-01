@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Giro da Mata</title>
-<meta name="claude:search" content="A playable survival action game in Portuguese set in a Brazilian forest at night. The player steers Curupira with one thumb while blades orbit around him, drives out loggers and arsonists, puts out fires, replants stumps, picks upgrade cards and stops giant logging machines. Illustrated cartoon look with thick ink outlines. Also known as a spinning blades, survivor-like or roguelite arena game.">
+<meta name="claude:search" content="A playable level-based action game in Portuguese with a 60-level map, set in a Brazilian forest at night. The player steers Curupira with one thumb while blades orbit around him, drives out loggers and arsonists, puts out fires, replants stumps, picks upgrade cards and stops giant logging machines. Illustrated cartoon look with thick ink outlines. Also known as a spinning blades, survivor-like or roguelite arena game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -28,17 +28,11 @@
 </div>
 
 <main id="menu">
-  <header><div class="moedas"><span id="mMoedas"></span><span id="mToras"></span></div><button id="bSom" class="redondo" aria-label="Som"></button></header>
+  <header><div class="moedas"><span id="mMoedas"></span><span id="mToras"></span></div><h1>Giro da<br>Mata</h1><button id="bSom" class="redondo" aria-label="Som"></button></header>
   <section id="abaJogar" class="aba">
-    <h1>Giro da<br>Mata</h1>
-    <div class="embaixo">
-      <div id="tesouros"></div>
-      <div class="fase"><button id="bAnt" class="redondo" aria-label="Fase anterior">‹</button>
-        <button id="bMapa"><strong id="faseNome"></strong><span id="faseSub"></span><span id="faseEst"></span></button>
-        <button id="bProx" class="redondo" aria-label="Próxima fase">›</button></div>
-      <button id="bJogar" class="grande">Jogar</button>
-      <div class="dois"><button id="bPrep" class="segundo">Pactos e missões</button><button id="bInf" class="segundo"></button></div>
-    </div>
+    <div id="mapa" tabindex="0" aria-label="Mapa de fases"><div id="trilha"></div></div>
+    <p id="salvo" role="status"></p>
+    <div class="embaixo"><button id="bInf" class="segundo"></button><button id="bJogar" class="grande">Jogar</button></div>
   </section>
   <section id="abaForja" class="aba painel" hidden><div class="sub" data-g="base"></div><h2>Melhorias</h2><p>Valem para sempre, em todas as partidas.</p><div id="listaMeta"></div></section>
   <section id="abaBichos" class="aba painel" hidden><h2>Companheiros</h2><p id="txtBichos"></p><div id="listaBichos"></div></section>
@@ -51,12 +45,12 @@
 </main>
 
 <div id="cartas" class="veu" hidden><h2 id="cartasTit">Subiu de nível</h2><div id="cartasLista"></div><button id="bTrocar" class="segundo"></button></div>
-<div id="mapa" class="veu" hidden><h2>Fases</h2><div id="mapaLista"></div><button id="bFecha" class="segundo">Voltar</button></div>
-<div id="prep" class="veu" hidden><h2 id="prepTit"></h2><p class="peq">Vença a fase e cumpra:</p><div id="prepMis"></div><p class="peq">Pactos: mais difícil, mais prêmio</p><div id="prepPac"></div><button id="bFechaPrep" class="grande">Pronto</button></div>
+<div id="ficha" class="veu" hidden><h2 id="fichaTit"></h2><p class="peq" id="fichaReg"></p><div id="fichaAlvo"></div><div id="fichaEst"></div><p class="peq" id="fichaPre"></p><button id="bComeca" class="grande">Jogar</button><div class="dois"><button id="bPrep" class="segundo">Pactos e missões</button><button id="bFechaFicha" class="segundo">Voltar ao mapa</button></div></div>
+<div id="prep" class="veu" hidden><h2 id="prepTit"></h2><p class="peq">Cumpra ao vencer qualquer fase desta região:</p><div id="prepMis"></div><p class="peq">Pactos: mais difícil, mais prêmio</p><div id="prepPac"></div><button id="bFechaPrep" class="grande">Pronto</button></div>
 <div id="mascate" class="veu" hidden><h2>Mascate</h2><p class="peq" id="mascTxt"></p><div id="mascLista"></div><button id="bFechaMasc" class="segundo">Voltar para a mata</button></div>
 <div id="premio" class="veu" hidden><h2 id="premioTit"></h2><div id="premioCorpo"></div><button id="bPremio" class="grande">Pegar</button></div>
 <div id="pausa" class="veu" hidden><h2>Pausado</h2><button id="bVoltar" class="grande">Continuar</button><button id="bSom2" class="segundo"></button><button id="bSair" class="segundo">Sair da partida</button></div>
-<div id="fim" class="veu" hidden><h2 id="fimTit"></h2><div id="fimCorpo"></div><button id="bDeNovo" class="grande"></button><button id="bMenu" class="segundo">Menu</button></div>
+<div id="fim" class="veu" hidden><h2 id="fimTit"></h2><div id="fimCorpo"></div><button id="bDeNovo" class="grande"></button><button id="bMenu" class="segundo">Mapa</button></div>
 
 <script src="js/dados.js"></script>
 <script src="js/arte.js"></script>
@@ -64,6 +58,7 @@
 <script src="js/jogo.js"></script>
 <script src="js/segredos.js"></script>
 <script src="js/desenho.js"></script>
+<script src="js/nuvem.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

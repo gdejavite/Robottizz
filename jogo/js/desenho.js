@@ -85,6 +85,10 @@ function desenha(dt) {
   X.textAlign = 'center'; if (!cav) { rotulo(G.mae, CFG.mae, 'Árvore-mãe', 66); rotulo(G.oca, CFG.oca, 'Oca', 84); for (const l of G.locais) if (ve(l, 90) && l.achado && l.modo === 'espera') { txt(LOCAL[l.k].nome, l.x, l.y + 70, 19, '#ffc928'); txt(l.k === 'caverna' ? (G.chefe ? 'Fechada até vencer o chefe' : G.chaves ? 'Entrar: 40 s de luta' : LOCAL.caverna.acao) : l.k === 'mascate' ? `Vai embora em ${Math.ceil(l.ate)} s` : l.k === 'altar' && !G.vidas ? 'Você não tem corações' : LOCAL[l.k].acao, l.x, l.y + 90, 15, '#fff1d0', 4); } } for (const q of G.txt) { X.globalAlpha = Math.min(1, (0.7 - q.t) * 4); txt(q.s, q.x, q.y - 40 * Math.sqrt(q.t), q.g * (q.t < .08 ? 1.35 : 1), q.cor); } X.globalAlpha = 1;
   if (!G.vitrine && p.vida > 0) { const w = 58, y = p.y + 13; X.fillStyle = INK; X.fillRect(p.x - w / 2 - 3, y - 3, w + 6, 13); X.fillStyle = '#5a2b25'; X.fillRect(p.x - w / 2, y, w, 7); X.fillStyle = p.vida / p.vidaMax < .3 ? '#ff4a33' : '#7be08a'; X.fillRect(p.x - w / 2, y, w * p.vida / p.vidaMax, 7); }
   if (!G.vitrine && !cav) for (const f of G.frentes) { const e = G.ini.find(e => e.fr === f && !e.morto); if (e && !ve(e, -30)) seta(e, '#ff8a2b', x0, x1, y0, y1); }
+  if (G.alvo && !cav && 'pga'.includes(G.alvo.k)) { // leva ao objetivo quando não há nenhum na tela
+    const L = G.alvo.k === 'p' ? G.sementes ? G.tocos : [] : G.alvo.k === 'g' ? G.fogo : G.locais.filter(l => l.modo !== 'feito' && ['bau', 'preso'].includes(l.k));
+    if (L.length && !L.some(o => ve(o, -30))) seta(L.reduce((m, o) => dist(o, p) < dist(m, p) ? o : m), { p: '#7be08a', g: '#ffb02e', a: '#d86bff' }[G.alvo.k], x0, x1, y0, y1);
+  }
   const masc = !cav && G.locais.find(l => l.k === 'mascate'); if (masc && !ve(masc, -30) && !masc.comprados.length) seta(masc, '#43c9a5', x0, x1, y0, y1);
   if (!G.vitrine && !cav && G.vidas <= 3 && G.itens.includes(G.cor) && !ve(G.cor, -30)) seta(G.cor, '#ff3b4e', x0, x1, y0, y1);
   if (G.chefe && !ve(G.chefe, -40)) seta(G.chefe, '#f0482b', x0, x1, y0, y1);

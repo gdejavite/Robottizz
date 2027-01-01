@@ -18,6 +18,15 @@ const CFG = {
   escalaDano: (onda, ciclo) => (1.3 + .24 * (onda - 1)) * Math.pow(1.17, ciclo),
   laminasIniciais: fase => 2 + Math.min(3, Math.floor((fase - 1) / 2)),
   porOnda: (onda, ciclo) => 15 + 8 * onda + Math.min(30, 4 * ciclo),
+  // Fases do mapa: curtas e leves no começo. w = tempo na fase em blocos de durOnda (1 a 4), lv = número da fase
+  campanha: {
+    porOnda: (w, lv) => 11 + 3 * w + Math.min(40, .8 * lv),
+    max: lv => Math.min(60, 14 + lv),
+    vida: (w, lv) => (.55 + .25 * w) * (1 + .06 * (lv - 1) + .0035 * (lv - 1) ** 2),
+    dano: (w, lv) => (.5 + .1 * w) * (1 + .085 * (lv - 1)),
+    chefe: lv => .14 * (1 + .1 * (lv - 5) + .008 * (lv - 5) ** 2),
+    ajuda: .12, ajudaMax: 4, // cada derrota na mesma fase deixa os invasores 12% mais fracos, até 48%
+  },
 };
 
 const ELEM = {
@@ -27,14 +36,14 @@ const ELEM = {
   raio: { nome: 'Lâmina de raio', cor: '#ffe95c', som: '#d9a400', txt: 'Salta entre inimigos. Alcança o dobro em alvos lentos' },
 };
 
-// corta = dano por segundo nas árvores; passa = derruba o que estiver no caminho; gente foge, máquina quebra
+// de = primeira fase do mapa em que aparece; corta = dano por segundo nas árvores; passa = derruba o que estiver no caminho; gente foge, máquina quebra
 const INIMIGO = {
-  lenhador:    { vida: 22,  vel: 62,  dano: 8,  raio: 17, xp: 1, min: 1, corta: 15 },
-  cacador:     { vida: 20,  vel: 72,  dano: 7,  raio: 16, xp: 1, min: 1 },
-  motosserra:  { vida: 15,  vel: 104, dano: 6,  raio: 15, xp: 1, min: 2, corta: 30 },
-  incendiario: { vida: 26,  vel: 60,  dano: 9,  raio: 16, xp: 2, min: 3, atira: 1 },
-  picape:      { vida: 62,  vel: 66,  dano: 14, raio: 24, xp: 3, min: 3, investe: 1, maquina: 1 },
-  trator:      { vida: 150, vel: 44,  dano: 18, raio: 28, xp: 6, min: 4, passa: 1, maquina: 1 },
+  lenhador:    { vida: 22,  vel: 62,  dano: 8,  raio: 17, xp: 1, min: 1, de: 1, corta: 15 },
+  cacador:     { vida: 20,  vel: 72,  dano: 7,  raio: 16, xp: 1, min: 1, de: 1 },
+  motosserra:  { vida: 15,  vel: 104, dano: 6,  raio: 15, xp: 1, min: 2, de: 3, corta: 30 },
+  incendiario: { vida: 26,  vel: 60,  dano: 9,  raio: 16, xp: 2, min: 3, de: 11, atira: 1 },
+  picape:      { vida: 46,  vel: 62,  dano: 11, raio: 24, xp: 3, min: 3, de: 6, investe: 1, maquina: 1 },
+  trator:      { vida: 110, vel: 42,  dano: 14, raio: 28, xp: 6, min: 4, de: 26, passa: 1, maquina: 1 },
 };
 const CHEFE = {
   escavadeira: { nome: 'Escavadeira gigante', vida: 8200, vel: 58, dano: 22, raio: 50, maquina: 1 },
@@ -54,7 +63,7 @@ const BIOMA = [
   { chao: '#3a3440', chao2: '#443d4b', copa: ['#6d6678', '#5c5668', '#7b7186'], noite: '#0c0812' }, // caverna
 ];
 
-// Fases: cada uma tem uma regra própria e dois tesouros. Depois da última, o ciclo recomeça mais forte.
+// Regiões do mapa: 5 fases cada, com regra própria e dois tesouros. Depois da última, o ciclo recomeça mais forte.
 // Regras: tipo = inimigo frequente, qtd/vel/seca/ipes/elite = multiplicadores, seq = chefes em sequência
 const FASES = [
   { nome: 'Mata fechada',       b: 0, chefe: 'escavadeira', txt: 'Expulse os lenhadores e replante',      tes: ['figa', 'cuia'] },
@@ -72,15 +81,30 @@ const FASES = [
 ];
 const fase = n => FASES[(n - 1) % FASES.length];
 const nomeFase = n => fase(n).nome + (n > FASES.length ? ' ' + (Math.floor((n - 1) / FASES.length) + 1) : '');
-// estrelas pela vida da mata no fim (0 a 1)
-const estrelas = m => m >= .7 ? 3 : m >= .4 ? 2 : 1;
+// Objetivo das 4 primeiras fases de cada região; a 5ª é sempre o chefe. Letra = tipo em ALVO, número = quanto
+const ROTEIRO = ['e15 p9 f2 a1', 'e35 a2 p16 r50', 'e45 g10 f3 p18', 'r60 e60 a2 f3', 'p22 g14 e65 r65', 'e70 f3 a3 p24', 'r70 a3 g18 e80', 'g20 p28 f4 e85', 'e90 r75 a3 f4', 'f4 e95 p32 r80', 'g24 a3 e100 f4', 'r90 p36 e110 f5'].map(s => s.split(' '));
+const ALVO = {
+  e: { ic: 'punho',  txt: n => `Expulse ${n} invasores`,          cur: 'Expulse',  v: () => G.mortes },
+  p: { ic: 'muda',   txt: n => `Replante ${n} árvores`,           cur: 'Replante', v: () => G.plantadas, dica: 'Passe por cima dos tocos' },
+  f: { ic: 'machado', txt: n => n > 1 ? `Expulse ${n} equipes de desmate` : 'Expulse a equipe de desmate', cur: 'Equipes', v: () => G.nFr, dica: 'Siga a seta laranja' },
+  a: { ic: 'chave',  txt: n => n > 1 ? `Conquiste ${n} lugares secretos` : 'Conquiste um lugar secreto', cur: 'Lugares', v: () => G.nConq, dica: 'Siga a seta roxa: abra baús e solte bichos' },
+  g: { ic: 'giro',   txt: n => `Apague ${n} árvores em chamas`,   cur: 'Apague',   v: () => G.apagados, dica: 'O giro das lâminas apaga o fogo' },
+  r: { ic: 'vida',   txt: n => `Resista por ${n} segundos`,       cur: 'Resista',  v: () => Math.floor(G.t) },
+  c: { ic: 'estrela', txt: () => 'Derrote o chefe',               cur: 'Chefe',    v: () => 0 },
+};
+const POR_REGIAO = 5, TOTAL = FASES.length * POR_REGIAO;
+const regiao = lv => Math.ceil(lv / POR_REGIAO), casa = lv => (lv - 1) % POR_REGIAO + 1;
+const alvoDe = lv => { const c = casa(lv); if (c === POR_REGIAO) return { k: 'c', n: 1 }; const s = ROTEIRO[(regiao(lv) - 1) % ROTEIRO.length][c - 1]; return { k: s[0], n: +s.slice(1) }; };
+const txtAlvo = lv => { const a = alvoDe(lv), F = fase(regiao(lv)); return a.k === 'c' ? (F.seq ? 'Derrote os três chefes' : `Derrote: ${CHEFE[F.chefe].nome}`) : ALVO[a.k].txt(a.n); };
+// três estrelas: vencer, perder no máximo 1 coração, mata com 70% ou mais
+const estrelasDe = () => [true, G.perdidos <= 1, vidaMata() >= .7];
 
 // Companheiros. Sobem de nível com pegadas (baús) e moedas.
 const BICHO = {
   lobo:  { nome: 'Lobo-guará', txt: 'Morde sem parar e atrasa a presa', dano: 13, abre: 1 },
-  arara: { nome: 'Arara',      txt: 'Atira penas em dois inimigos',     dano: 12, abre: 2 },
-  tatu:  { nome: 'Tatu-bola',  txt: 'Rola, empurra e planta por onde passa', dano: 26, abre: 3 },
-  onca:  { nome: 'Onça-pintada', txt: 'Salta no mais forte e fere em volta', dano: 52, abre: 5 },
+  arara: { nome: 'Arara',      txt: 'Atira penas em dois inimigos',     dano: 12, abre: 4 },
+  tatu:  { nome: 'Tatu-bola',  txt: 'Rola, empurra e planta por onde passa', dano: 26, abre: 10 },
+  onca:  { nome: 'Onça-pintada', txt: 'Salta no mais forte e fere em volta', dano: 52, abre: 20 },
 };
 const danoBicho = n => 1 + .25 * (n - 1);
 const custoBicho = n => ({ p: 2 + n * 2, m: Math.round(40 * Math.pow(1.4, n - 1)) });
@@ -185,11 +209,11 @@ const MISSAO = {
   semfuria: { txt: 'Não use a Fúria',                 ok: () => !G.usouFuria },
   segredos: { txt: 'Ache 3 segredos',                 ok: () => G.nSeg >= 3 },
   firme:    { txt: 'Perca no máximo 1 coração',       ok: () => G.perdidos <= 1 },
-  planta:   { txt: 'Replante 25 árvores',             ok: () => G.plantadas >= 25 },
+  planta:   { txt: 'Replante 15 árvores',             ok: () => G.plantadas >= 15 },
   compra:   { txt: 'Compre algo do mascate',          ok: () => G.comprou },
   cava:     { txt: 'Vença uma caverna',               ok: () => G.nCav >= 1 },
-  gigante:  { txt: 'Expulse 4 gigantes',              ok: () => G.nGig >= 4 },
-  rebate:   { txt: 'Rebata 15 tiros com as lâminas',  ok: () => G.nReb >= 15 },
+  gigante:  { txt: 'Expulse 1 gigante',               ok: () => G.nGig >= 1 },
+  rebate:   { txt: 'Rebata 5 tiros com as lâminas',   ok: () => G.nReb >= 5 },
   pacto:    { txt: 'Vença com um pacto ativo',        ok: () => G.pactos.length > 0 },
 };
 const MIS_FASE = [['segredos', 'compra', 'firme'], ['planta', 'cava', 'firme'], ['rebate', 'segredos', 'pacto'], ['gigante', 'semfuria', 'compra'], ['cava', 'segredos', 'firme'], ['planta', 'pacto', 'semfuria'], ['segredos', 'compra', 'cava'], ['gigante', 'firme', 'pacto'], ['gigante', 'rebate', 'cava'], ['semfuria', 'planta', 'firme'], ['segredos', 'gigante', 'pacto'], ['cava', 'rebate', 'firme']];
@@ -225,12 +249,19 @@ const PAGINA = {
 };
 const completa = k => PAGINA[k].ids.every(PAGINA[k].tem);
 
-// Progresso salvo no aparelho
+// Progresso. Fica no aparelho e, quando a página tem banco de dados, também na conta (js/nuvem.js).
 const SAVE_KEY = 'giro-da-mata-v1';
-const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, guia: false, estrelas: {}, toras: 0, plantadas: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'], armas: { facao: 1 }, arma: 'facao', skins: ['padrao'], skin: 'padrao', decor: [], pactos: [], mis: {}, visto: {}, baus: 1 },
-  (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
-// saves de antes da virada "proteger a mata": troca os nomes antigos e mantém o progresso
-for (const [a, n] of Object.entries({ seco: 'lenhador', papao: 'motosserra', fatuo: 'incendiario', porco: 'picape', jacare: 'trator', mapinguari: 'escavadeira', mula: 'jamanta', boitata: 'comboio' })) if (SAVE.visto[a]) { SAVE.visto[n] = (SAVE.visto[n] || 0) + SAVE.visto[a]; delete SAVE.visto[a]; }
-for (const f in SAVE.mis) SAVE.mis[f] = SAVE.mis[f].map(k => k === 'lenha' ? 'planta' : k);
-const salvar = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch {} };
+const saveNovo = () => ({ moedas: 0, lv: 1, est: {}, ajuda: {}, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, guia: false, toras: 0, plantadas: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'], armas: { facao: 1 }, arma: 'facao', skins: ['padrao'], skin: 'padrao', decor: [], pactos: [], mis: {}, visto: {}, baus: 1, em: 0, base: 0 });
+const SAVE = {};
+function carrega(d) {
+  for (const k in SAVE) delete SAVE[k]; Object.assign(SAVE, saveNovo(), d);
+  // saves antigos: nomes de antes da virada "proteger a mata" e fases longas (1 a 12), que viraram regiões de 5 fases
+  for (const [a, n] of Object.entries({ seco: 'lenhador', papao: 'motosserra', fatuo: 'incendiario', porco: 'picape', jacare: 'trator', mapinguari: 'escavadeira', mula: 'jamanta', boitata: 'comboio' })) if (SAVE.visto[a]) { SAVE.visto[n] = (SAVE.visto[n] || 0) + SAVE.visto[a]; delete SAVE.visto[a]; }
+  for (const f in SAVE.mis) SAVE.mis[f] = SAVE.mis[f].map(k => k === 'lenha' ? 'planta' : k);
+  if (SAVE.fase) { SAVE.lv = Math.max(SAVE.lv, (SAVE.fase - 1) * POR_REGIAO + 1); for (const r in SAVE.estrelas || {}) for (let c = 1; c <= POR_REGIAO; c++) SAVE.est[(r - 1) * POR_REGIAO + c] = SAVE.estrelas[r]; delete SAVE.fase; delete SAVE.estrelas; }
+}
+let localOk = true; // false quando o navegador não guarda nada
+carrega((() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
+const guardaLocal = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); localOk = true; } catch { localOk = false; } };
+const salvar = () => { SAVE.em = Date.now(); guardaLocal(); if (window.NUVEM) NUVEM.agenda(); };
 const amu = id => SAVE.eq.includes(id) ? valorAmu(id, SAVE.amu[id] || 0) : 0;

@@ -12,23 +12,25 @@ Abra `jogo/index.html` no navegador para jogar. No PC: WASD ou setas, espaço = 
 | `js/segredos.js` | Névoa, lugares secretos, caverna, perigo e armas lendárias |
 | `js/arte.js` | Personagens, árvores, lâminas e ícones em vetor |
 | `js/desenho.js` | Câmera, luz e desenho de cada quadro |
-| `js/ui.js` | Toque, teclado, menus e HUD |
+| `js/ui.js` | Toque, teclado, mapa de fases, menus e HUD |
+| `js/nuvem.js` | Progresso na conta de quem joga (banco da página do Claude); sem ele, só no aparelho |
 | `js/som.js` | Música e efeitos sintetizados |
 
-Exemplos: mais corações → `CFG.vidas`; chefe mais fraco → `CHEFE.escavadeira.vida`; mata mais resistente → `CFG.mata` e `CFG.corte`; onda mais curta → `CFG.durOnda`; carta nova → uma linha em `CARTA`.
+Exemplos: tudo mais fácil → `CFG.campanha.vida`, `.dano` e `.max`; chefe mais fraco → `CFG.campanha.chefe`; trocar o objetivo de uma fase → `ROTEIRO`; mais corações → `CFG.vidas`; carta nova → uma linha em `CARTA`.
 
 ## Testes
 
 ```bash
 node jogo/tests/toque.cjs                 # toque, pausa, cartas, compra, save
+node jogo/tests/fases.cjs                 # mapa, objetivos, ajuda, progresso na conta
 node jogo/tests/mata.cjs                  # corte, fogo, replantio, frentes, guardião, derrota
 node jogo/tests/segredos.cjs              # segredos, pactos, missões, loja, álbum
-node jogo/tests/bot.cjs 5 1 0.3           # bot joga 5x a fase 1 com habilidade 0.3
+node jogo/tests/bot.cjs 5 1 0.3           # bot joga 5x a fase 1 com habilidade 0.3 (0 = não desvia)
 node jogo/tests/bot.cjs 1 - 1 /tmp/fotos  # só tira fotos das telas
 ```
 
-Rode o bot depois de mexer em `dados.js`. Ele supõe um progresso plausível em cada fase (`METAS` em `bot.cjs`).
-Alvo: fase 1 vence até quem não desvia, gastando corações; fase 3 custa 0 a 4 corações; da 6 em diante perde-se parte das partidas, por corações ou pela mata.
+Rode o bot depois de mexer em `dados.js`. Ele supõe um progresso plausível em cada fase (`META` em `bot.cjs`).
+Alvo com habilidade 0: fases 1 a 9 sem perder corações; 10 a 50 vence perdendo até 4; 55 e 60 perde cerca de metade. Pessoas jogam pior que o bot.
 
 ## Sistemas
 
@@ -38,11 +40,14 @@ Alvo: fase 1 vence até quem não desvia, gastando corações; fase 3 custa 0 a 
 - **Frentes**: uma equipe por onda, longe do herói, com seta laranja (`nasceFrente`).
 - **Guardião**: `GUARDIAO` socorre uma vez por partida, 20 s, com a mata abaixo de 40%.
 - **Corações**: 5 por partida (`CFG.vidas`), cada um revive com 60% da vida. Mais um fica escondido na mata, máximo 6.
-- **Fases**: 12 em `FASES`, cada uma com regra e dois tesouros; 6 ondas e chefe. Estrelas pela vida da mata no fim (`estrelas`).
+- **Fases**: 60, em 12 regiões (`FASES`) de 5. Cada uma dura de 20 a 80 s e tem um objetivo (`ROTEIRO`, `ALVO`); a 5ª é o chefe. Máquinas comuns só a partir da 6.
+- **Estrelas**: vencer, perder no máximo 1 coração, mata em 70% (`estrelasDe`).
+- **Ajuda da mata**: cada derrota na fase atual deixa os invasores 12% mais fracos, até 48% (`SAVE.ajuda`).
+- **Progresso**: `salvar()` grava no aparelho e agenda a conta. Conflito entre aparelhos: regra no topo de `nuvem.js`. Sem leitura confirmada, nunca grava por cima.
 - **Companheiros**: `BICHO`; evoluem com pegadas (baú) e moedas. IA em `iaBicho`.
 - **Acampamento**: `CAMP`; pago com mudas (`SAVE.toras`, nome antigo mantido pelos saves) e moedas, age em `acampa`.
-- **Segredos**: `LOCAL`, 4 por partida mais o mascate na onda 3. O baú dá a chave; a caverna (40 s) dá uma arma.
+- **Segredos**: `LOCAL`, 4 por partida; o mascate vem nas fases de lugares secretos e de chefe. O baú dá a chave; a caverna (40 s) dá uma arma.
 - **Perigo**: `perigo()` vai de 0 na base a 1 na mata funda; sobe inimigos, gigantes e moedas.
-- **Pactos e missões**: `PACTO` e `MIS_FASE`; missão paga uma vez por fase, as três dão um Baú da Mata.
+- **Pactos e missões**: `PACTO` e `MIS_FASE`; missão paga uma vez por região, as três dão um Baú da Mata.
 - **Loja**: `BAU`, `SKIN`, `DECOR`, só com moedas do jogo. Se mudar as chances em `abreBauLoja`, mude o texto em `BAU`.
 - **Armas e álbum**: `ARMA` e `PAGINA`; cada página completa dá um bônus permanente.

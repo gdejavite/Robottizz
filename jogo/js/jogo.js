@@ -16,13 +16,14 @@ const arv = (i, j) => dentro(i, j) ? G.arv[j * N + i] : BORDA;
 const BORDA = { borda: 1, sh: 0 };
 
 const novaArv = (ipe, nasce = -99) => ({ vida: CFG.arvoreVida, k: ipe ? 9 : Math.random() * 3 | 0, sh: 0, flor: ipe ? 1 : 0, nasce });
-function novoJogo({ fase = 1, inf = false, vitrine = false } = {}) {
+function novoJogo({ lv, fase = lv ? regiao(lv) : 1, inf = false, vitrine = false, livre = false } = {}) { // livre = sem objetivo (testes)
+  lv = lv || (fase - 1) * POR_REGIAO + 1;
   const m = SAVE.meta, H = CFG.heroi;
   const col = 1 + (m.colheita || 0) * .08;
   const F = inf ? {} : FASES[(fase - 1) % FASES.length], K = { ...SAVE.camp };
   const vidaMax = H.vida + (m.vida || 0) * 8 + amu('cuia') + (completa('tesouros') ? 20 : 0);
   G = {
-    fase, inf, vitrine, t: 0, estado: 'joga', bioma: F.b || 0, F, K, pactos: [...SAVE.pactos], chaves: 0, locais: [], cav: null, nSeg: 0, nCav: 0, nGig: 0, nReb: 0, usouFuria: false, comprou: false, visto: new Uint8Array(N * N), vidas: SAVE.pactos.includes('fragil') ? 2 : CFG.vidas, perdidos: 0, seq: [...(F.seq || [])], comp: [], tTorre: 0, tHorta: 12, tBrasa: 4, toras: 0, arv: new Array(N * N),
+    fase, lv, inf, vitrine, alvo: inf || livre || vitrine ? null : alvoDe(lv), ajuda: inf ? 1 : 1 - CFG.campanha.ajuda * (SAVE.ajuda[lv] || 0), veioChefe: false, tFg: 3, t: 0, estado: 'joga', bioma: F.b || 0, F, K, pactos: [...SAVE.pactos], chaves: 0, locais: [], cav: null, nSeg: 0, nConq: 0, nCav: 0, nGig: 0, nReb: 0, usouFuria: false, comprou: false, visto: new Uint8Array(N * N), vidas: SAVE.pactos.includes('fragil') ? 2 : CFG.vidas, perdidos: 0, seq: [...(F.seq || [])], comp: [], tTorre: 0, tHorta: 12, tBrasa: 4, toras: 0, arv: new Array(N * N),
     onda: 0, tOnda: 0, aSpawn: 0, chefe: null, ini: [], tiros: [], itens: [], part: [], txt: [], raios: [], zonas: [], tocos: [],
     sementes: 3, moedas: 0, mortes: 0, plantadas: 0, derrubadas: 0, apagados: 0, nFr: 0, fogo: [], frentes: [], fuga: [], socorro: false, tPla: 0, nivel: 1, xp: 0, filaCartas: 0, cartas: {}, trocas: 1 + (K.oca || 0),
     mae: { x: 0, y: 30, nv: K.fogueira >= 2 ? 1 : 0, pago: 0, tiro: 0 }, oca: { x: 0, y: -125, nv: 0, pago: 0 }, tDep: 0,
@@ -41,7 +42,12 @@ function novoJogo({ fase = 1, inf = false, vitrine = false } = {}) {
     G.arv[j * N + i] = novaArv(r > CFG.clareira + 1 && Math.random() < .03 * (F.ipes || 1));
   }
   G.comp = SAVE.comp.filter(k => SAVE.bichos[k]).slice(0, K.toca >= 3 ? 2 : 1).map((k, i) => ({ k, nv: SAVE.bichos[k].n, x: i ? -70 : 72, y: 118, z: 0, lado: i ? 1 : -1, cd: .5 + i * .4, modo: 'segue', t: i, i }));
-  if (!vitrine) { poeLocais(); poeCoracao(); revela(true); if (K.oca >= 3) G.filaCartas = 1; proxOnda(); }
+  if (!vitrine) { poeLocais(); poeCoracao(); revela(true); if (K.oca >= 3) G.filaCartas = 1; if (G.alvo?.k === 'p') jaCaidas(G.alvo.n); proxOnda(); }
+}
+// fase de replantio começa com clareiras abertas pelos invasores
+function jaCaidas(n) {
+  G.sementes = 4; const a = rnd(6.283);
+  for (let g = 0; g < 3; g++) { const o = { x: Math.cos(a + g * 2.1) * 6.8 * C, y: Math.sin(a + g * 2.1) * 6.8 * C }; for (let k = 0; k < Math.ceil((n + 8) / 3); k++) { const q = achaArv(o); if (!q) break; G.tocos.push({ ...q, k: arv(q.i, q.j).k, t: -9 }); G.arv[q.j * N + q.i] = undefined; } }
 }
 // um coração extra fica num vão no meio da mata
 function poeCoracao() {
@@ -51,19 +57,23 @@ function poeCoracao() {
   G.cor = { k: 'coracao', x: q.x, y: q.y, v: 1, vx: 0, vy: 0, t: 0 }; G.itens.push(G.cor);
 }
 function nasceChefe(id) {
-  const D = CHEFE[id], v = D.vida * Math.pow(1.66, ciclo()) * (G.F.seq ? .6 : 1) * (tem('chefao') ? 1.6 : 1), s = pontoSpawn(300);
-  G.chefe = { ...D, id, tipo: id, chefe: 1, x: s.x, y: s.y, vida: v, max: v, dano: D.dano * CFG.escalaDano(3, ciclo()), cd: [], t: 0, fl: 0, modo: 'anda', mt: 2, ang: 0, rastro: [], kx: 0, ky: 0 };
+  const D = CHEFE[id], v = D.vida * (G.inf ? Math.pow(1.66, ciclo()) : CFG.campanha.chefe(G.lv) * G.ajuda) * (G.F.seq ? .6 : 1) * (tem('chefao') ? 1.6 : 1), s = pontoSpawn(300);
+  G.chefe = { ...D, id, tipo: id, chefe: 1, x: s.x, y: s.y, vida: v, max: v, dano: D.dano * danoInv(3), cd: [], t: 0, fl: 0, modo: 'anda', mt: 2, ang: 0, rastro: [], kx: 0, ky: 0 };
   G.ini.push(G.chefe); EV.push({ k: 'chefe', nome: D.nome });
 }
 const ciclo = () => G.inf ? Math.floor((G.onda - 1) / (CFG.ondas + 1)) * 2.6 : Math.min(G.fase - 1, 5) * .9 + Math.max(0, G.fase - 6) * .45;
-const ondaLocal = () => (G.onda - 1) % (CFG.ondas + 1) + 1;
-const ehChefe = () => ondaLocal() > CFG.ondas;
+const ondaLocal = () => G.inf ? (G.onda - 1) % (CFG.ondas + 1) + 1 : Math.min(4, G.onda);
+const ehChefe = () => G.inf ? ondaLocal() > CFG.ondas : G.veioChefe;
+const vidaInv = w => G.inf ? CFG.escalaVida(w, ciclo()) : CFG.campanha.vida(w, G.lv) * G.ajuda;
+const danoInv = w => G.inf ? CFG.escalaDano(w, ciclo()) : CFG.campanha.dano(w, G.lv) * G.ajuda;
+// quem pode aparecer agora; mais = adianta um pouco a noite sem fim
+const tiposAgora = (mais = 0) => Object.keys(INIMIGO).filter(k => G.inf ? INIMIGO[k].min <= ondaLocal() + mais : INIMIGO[k].de <= G.lv || k === G.F.tipo);
+function vence() { G.estado = 'vencendo'; G.tFim = 2; SOM.toca('vitoria'); for (const o of G.ini) if (!o.chefe) { o.morto = 1; part(o.x, o.y, '#efe2bd', 6); } }
 
 function proxOnda() {
-  G.onda++; G.tOnda = 0; G.aSpawn = 0;
-  if (ehChefe()) {
-    nasceChefe(G.inf ? Object.keys(CHEFE)[(Math.floor(G.onda / (CFG.ondas + 1)) - 1) % 3] : G.F.chefe);
-  } else { EV.push({ k: 'onda', n: G.onda }); G.tFrente = ondaLocal() > 1 ? 4 : 9; }
+  G.onda++; G.tOnda = 0; G.aSpawn = 0; if (!G.inf && G.alvo?.k === 'c' && G.onda === 2) G.veioChefe = true;
+  if (ehChefe()) { if (!G.chefe) nasceChefe(G.inf ? Object.keys(CHEFE)[(Math.floor(G.onda / (CFG.ondas + 1)) - 1) % 3] : G.F.chefe); }
+  else { EV.push({ k: 'onda', n: G.onda }); G.tFrente = !G.inf && G.lv < 3 ? 0 : ondaLocal() > 1 ? 4 : 9; }
 }
 function pontoSpawn(r) {
   if (G.cav) { const a = rnd(6.283); return { x: Math.cos(a) * 290, y: Math.sin(a) * 290 }; }
@@ -71,8 +81,8 @@ function pontoSpawn(r) {
   return { x: lim(G.p.x + Math.cos(a) * r), y: lim(G.p.y + Math.sin(a) * r) };
 }
 function spawn(tipo, x, y, gig) {
-  const D = INIMIGO[tipo], e = ciclo(), elite = gig || (ondaLocal() > 2 && Math.random() < (.025 + .03 * perigo()) * (G.F.elite || 1)), v = D.vida * CFG.escalaVida(ondaLocal(), e) * (elite ? 5 : 1) * (gig ? Math.min(2, .6 + G.fase * .2) : 1);
-  G.ini.push({ ...D, tp: G.t + rnd(5, 16), vel: D.vel * (G.F.vel || 1) * (tem('pressa') ? 1.25 : 1), tipo, x, y, vida: v, max: v, dano: D.dano * CFG.escalaDano(ondaLocal(), e), elite, raio: D.raio * (elite ? 1.4 : 1), cd: [], t: rnd(9), fl: 0, modo: 'anda', mt: rnd(1, 3), kx: 0, ky: 0, burn: 0, slow: 0, lado: 1 });
+  const D = INIMIGO[tipo], elite = gig || (ondaLocal() > 2 && Math.random() < (.025 + .03 * perigo()) * (G.F.elite || 1)), v = D.vida * vidaInv(ondaLocal()) * (elite ? 5 : 1) * (gig ? Math.min(2, .6 + G.fase * .2) : 1);
+  G.ini.push({ ...D, tp: G.t + rnd(5, 16), vel: D.vel * (G.F.vel || 1) * (tem('pressa') ? 1.25 : 1), tipo, x, y, vida: v, max: v, dano: D.dano * danoInv(ondaLocal()), elite, raio: D.raio * (elite ? 1.4 : 1), cd: [], t: rnd(9), fl: 0, modo: 'anda', mt: rnd(1, 3), kx: 0, ky: 0, burn: 0, slow: 0, lado: 1 });
 }
 
 // ---------- lâminas ----------
@@ -114,7 +124,7 @@ function mata(e) {
     for (let i = 0; i < 14; i++) item('moeda', e.x, e.y, 2 + G.fase);
     G.zonas = G.zonas.filter(z => z.k === 'anel'); G.tiros = G.tiros.filter(t => t.meu);
     if (mais) { nasceChefe(mais); return; }
-    if (!G.inf) { G.estado = 'vencendo'; G.tFim = 2; for (const o of G.ini) if (!o.chefe) { o.morto = 1; part(o.x, o.y, '#efe2bd', 6); } }
+    if (!G.inf) vence();
     else { ganhaLamina(escolhe(Object.keys(ELEM)), 2); G.p.vida = Math.min(G.p.vidaMax, G.p.vida + G.p.vidaMax * .4); if (!G.itens.includes(G.cor)) poeCoracao(); proxOnda(); }
     return;
   }
@@ -184,8 +194,8 @@ function mataPasso(dt, vivo) {
 }
 function nasceFrente() {
   let f, v = 0; do { const a = rnd(6.283), r = rnd(8.5, 14.5) * C; f = { x: Math.cos(a) * r, y: Math.sin(a) * r }; } while (v++ < 30 && (G.locais.some(l => dist(l, f) < 220) || !achaArv(f, 2)));
-  f.ux = f.x; f.uy = f.y; G.frentes.push(f); const w = ondaLocal(), n = 3 + Math.min(3, G.fase >> 1) + (w >> 1);
-  for (let i = 0; i < n; i++) { const a = i * 6.283 / n; spawn(i === 0 && w > 2 ? 'incendiario' : w > 1 && i % 3 === 1 ? 'motosserra' : 'lenhador', f.x + Math.cos(a) * 60, f.y + Math.sin(a) * 60); G.ini[G.ini.length - 1].fr = f; }
+  f.ux = f.x; f.uy = f.y; G.frentes.push(f); const w = ondaLocal(), n = (!G.inf && G.lv < 11 ? 2 : 3) + Math.min(3, G.fase >> 1) + (w >> 1), pode = tiposAgora(1);
+  for (let i = 0; i < n; i++) { const a = i * 6.283 / n; const t = i === 0 && w > 2 ? 'incendiario' : w > 1 && i % 3 === 1 ? 'motosserra' : 'lenhador'; spawn(pode.includes(t) ? t : 'lenhador', f.x + Math.cos(a) * 60, f.y + Math.sin(a) * 60); G.ini[G.ini.length - 1].fr = f; }
   EV.push({ k: 'msg', t: 'Desmatamento: siga a seta laranja' });
 }
 // árvore adulta mais próxima, procurando em anéis de até r células
@@ -246,7 +256,7 @@ function passo(dt) {
   }
   if (G.itens.length > 350) { const q = G.itens.find(i => i.k === 'xp' && !i.puxa); if (q) { q.fim = 1; const o = G.itens.find(i => i.k === 'xp' && i !== q); if (o) o.v += q.v; } }
   for (const q of G.part) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); q.vz -= q.g * dt; }
-  for (const q of G.fuga) { q.t += dt; q.x += q.ux * 210 * dt; q.y += q.uy * 210 * dt; } G.fuga = G.fuga.filter(q => q.t < 1.1);
+  for (const q of G.fuga) { q.t += dt; q.x += q.ux * 210 * dt; q.y += q.uy * 210 * dt; } G.fuga = G.fuga.filter(q => q.t < 1.1); 
   for (const q of G.txt) q.t += dt; for (const q of G.raios) q.t -= dt;
   G.ini = G.ini.filter(e => !e.morto); G.tiros = G.tiros.filter(t => t.d > 0); G.itens = G.itens.filter(i => !i.fim); G.part = G.part.filter(q => q.t < q.d); G.txt = G.txt.filter(q => q.t < .7); G.raios = G.raios.filter(q => q.t > 0); G.zonas = G.zonas.filter(z => z.t < z.d);
   if (G.filaCartas > 0 && G.estado === 'joga') EV.push({ k: 'cartas' });
@@ -280,9 +290,12 @@ function bases(dt, vivo) {
 }
 function ondas(dt) {
   if (G.estado !== 'joga') return; G.tOnda += dt; const w = ondaLocal(), c = ciclo(), ch = ehChefe();
-  const qtd = (ch ? 14 : CFG.porOnda(w, c)) * (G.F.qtd || 1); G.aSpawn += dt * qtd / CFG.durOnda * (G.tOnda < 2 ? .4 : 1.07) * (1 + Math.min(.6, .15 + .06 * G.fase) * perigo());
-  const tipos = Object.keys(INIMIGO).filter(k => INIMIGO[k].min <= w + Math.min(2, Math.floor(c)));
-  while (G.aSpawn >= 1) { G.aSpawn--; if (G.ini.length >= CFG.maxInimigos) continue; let t = G.F.tipo && Math.random() < (INIMIGO[G.F.tipo].corta ? .45 : .32) ? G.F.tipo : escolhe(tipos); if (t === 'trator' && G.F.tipo !== t && Math.random() < .6) t = 'lenhador'; if (INIMIGO[t].corta && G.ini.reduce((n, e) => n + (e.corta && !e.fr ? 1 : 0), 0) >= CFG.soltos(G.fase)) t = 'cacador'; const s = pontoSpawn(rnd(390, 470)); spawn(t, s.x, s.y); }
+  if (G.alvo && G.alvo.k !== 'c' && ALVO[G.alvo.k].v() >= G.alvo.n) { if (G.cav) return; vence(); return; }
+  const qtd = (ch ? G.inf ? 14 : Math.min(14, 6 + G.lv * .15) : G.inf ? CFG.porOnda(w, c) : CFG.campanha.porOnda(w, G.lv) * (G.alvo?.k === 'r' ? 1.25 : 1)) * (G.F.qtd || 1), teto = G.inf ? CFG.maxInimigos : CFG.campanha.max(G.lv); G.aSpawn += dt * qtd / CFG.durOnda * (G.tOnda < 2 ? .4 : 1.07) * (1 + Math.min(.6, .15 + .06 * G.fase) * perigo());
+  const tipos = tiposAgora(Math.min(2, Math.floor(c)));
+  while (G.aSpawn >= 1) { G.aSpawn--; if (G.ini.length >= teto) continue; let t = G.F.tipo && Math.random() < (INIMIGO[G.F.tipo].corta ? .45 : .32) ? G.F.tipo : escolhe(tipos); if (t === 'trator' && G.F.tipo !== t && Math.random() < .6) t = 'lenhador'; if (INIMIGO[t].corta && G.ini.reduce((n, e) => n + (e.corta && !e.fr ? 1 : 0), 0) >= CFG.soltos(G.fase)) t = 'cacador'; const s = pontoSpawn(rnd(390, 470)); spawn(t, s.x, s.y); }
+  if (G.alvo?.k === 'f' && !G.frentes.length && G.tFrente <= 0) G.tFrente = 4;
+  if (G.alvo?.k === 'g' && (G.tFg -= dt) <= 0) { G.tFg = 3.2; if (G.fogo.length < 3) { const a = rnd(6.283), r = rnd(4, 8) * C, q = achaArv({ x: G.p.x + Math.cos(a) * r, y: G.p.y + Math.sin(a) * r }); if (q) acende(q.i, q.j); } }
   if (G.tFrente > 0 && (G.tFrente -= dt) <= 0 && G.frentes.length < 2) nasceFrente();
   if (!ch && G.tOnda >= CFG.durOnda) proxOnda();
 }
@@ -346,7 +359,7 @@ function acampa(dt) {
   if (K.torre && (G.tTorre -= dt) <= 0) { const o = { x: LOTE.torre[0], y: LOTE.torre[1] }, e = maisPerto(o, 380); if (e) { G.tTorre = 1; tiro(o.x, o.y - 110, e, 520, 12 * K.torre * p.dano * fCiclo(), 1, '#fff1d0'); } }
   if (K.horta && (G.tHorta -= dt) <= 0) { G.tHorta = 34 - K.horta * 4; if (G.itens.filter(i => i.k === 'cura').length < 4) item('cura', LOTE.horta[0], LOTE.horta[1] + 25); }
   if (K.cerca) for (const e of G.ini) if (!e.morto && !e.chefe) { const r = Math.hypot(e.x / 232, (e.y + 8) / 222); if (r > .9 && r < 1.1) { e.preso = G.t + .1; if ((e.tc || 0) < G.t) { e.tc = G.t + .5; fere(e, 8 * K.cerca * p.dano * fCiclo(), '#dcae5c', 1); } } }
-  if (G.F.brasas && (G.tBrasa -= dt) <= 0) { G.tBrasa = ehChefe() ? 3.2 : 2; G.zonas.push({ k: 'impacto', x: p.x + rnd(-130, 130), y: p.y + rnd(-130, 130), r: 62, t: 0, d: 1.15, brasa: 1, dano: 12 * CFG.escalaDano(3, ciclo()) }); }
+  if (G.F.brasas && (G.tBrasa -= dt) <= 0) { G.tBrasa = ehChefe() ? 3.2 : 2; G.zonas.push({ k: 'impacto', x: p.x + rnd(-130, 130), y: p.y + rnd(-130, 130), r: 62, t: 0, d: 1.15, brasa: 1, dano: 12 * danoInv(3) }); }
 }
 
 // ---------- companheiros ----------

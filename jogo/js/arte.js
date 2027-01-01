@@ -58,44 +58,58 @@ function ipe() {
 }
 const TOCO = sprite(50, 30, 25, 20, c => { forma(c, 'M-16 4C-12-2-12-6-12-10L12-10C12-6 13-2 18 4C8 1-6 1-16 4Z', '#7d5138', '#54331f', 0, -4, 3); forma(c, circ(0, -10, 12, 5), '#d6a36f', null, 0, 0, 3); }, false);
 
+// invasor: boneco cabeçudo virado para a direita; chapeu e maos desenham o resto
+const gente = (pele, roupa, sombra, chapeu, maos) => sprite(104, 100, 42, 90, c => {
+  forma(c, 'M-12-17L-13 0L-2 0L0-13L4-13L5 0L16 0L13-17Z', '#3f4a63', '#2a3247', -2, -2);
+  forma(c, 'M-15-35C-12-40 13-40 16-35L15-12L-14-12Z', roupa, sombra, -4, -4);
+  forma(c, circ(2, -50, 17, 16), pele, escuro(pele, .72), -3, -3);
+  c.fillStyle = INK; for (const x of [5, 15]) { c.beginPath(); c.ellipse(x, -49, 2.8, 4, 0, 0, 7); c.fill(); }
+  c.strokeStyle = INK; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -57); c.lineTo(8, -54); c.moveTo(19, -57); c.lineTo(13, -54); c.moveTo(6, -40); c.lineTo(14, -41); c.stroke();
+  chapeu(c); maos(c, (x, y) => forma(c, circ(x, y, 5), pele, null, 0, 0, 3));
+});
+const capacete = (cor, som) => c => forma(c, 'M-17-54C-18-77 21-77 22-56L30-53L-17-52Z', cor, som, -3, -3);
+const tronco = (c, x, y, w) => { forma(c, `M${x} ${y - 7}L${x + w} ${y - 7}L${x + w} ${y + 7}L${x} ${y + 7}Z`, '#a06b45', '#6e4630', 0, -4, 3); forma(c, circ(x + w, y, 5, 7), '#edc08a', null, 0, 0, 3); };
+const roda = (c, x, y, r) => { forma(c, circ(x, y, r), '#33302e', '#1d1b1a', -2, -2); forma(c, circ(x, y, r * .42), '#cfc6b4', null, 0, 0, 2.5); };
+const farol = (c, x, y, r) => { forma(c, circ(x, y, r), '#fff3a8', null, 0, 0, 3); c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(x - r - 2, y - r - 2); c.lineTo(x + r, y - r * .35); c.stroke(); };
 const SPR = {
-  seco: sprite(70, 84, 35, 76, c => { // corpo-seco: gente feita de galho
-    forma(c, 'M-9-20L-12 0L-4 0L-2-16L3-16L6 0L14 0L9-22Z', '#8c8467', '#5d573f');
-    forma(c, 'M-14-44L-28-28L-24-22L-10-34ZM14-44L29-34L26-27L11-35Z', '#9c9474', '#5d573f');
-    forma(c, 'M-15-46C-12-50 12-50 15-46L11-16L-11-16Z', '#9c9474', '#6a6349');
-    c.strokeStyle = '#5d573f'; c.lineWidth = 3; for (const y of [-38, -31, -24]) { c.beginPath(); c.moveTo(-8, y); c.lineTo(8, y + 1); c.stroke(); }
-    forma(c, 'M-10-66L-18-74M8-66L12-76L18-72', '#0000', null, 0, 0, 5);
-    forma(c, 'M-17-58C-17-72 17-72 17-58C17-50 12-44 8-44L-8-44C-12-44-17-50-17-58Z', '#b4ab86', '#7c7455');
-    olho(c, -7, -57, 5, '#ffd34a'); olho(c, 8, -57, 5, '#ffd34a');
-  }),
-  papao: sprite(60, 60, 30, 52, c => { // bicho-papão miúdo
-    forma(c, 'M-12-4L-14 2L-4 2L-3-4ZM4-4L5 2L15 2L12-4Z', '#4d2a78', null);
-    forma(c, 'M-20-34L-22-48L-10-40L-4-46L2-40L12-47L14-38L22-46L20-32C26-16 16 0 0 0C-16 0-26-16-20-34Z', '#8a52c9', '#5a3190');
-    olho(c, -7, -26, 6.5, '#fff', 2); olho(c, 9, -26, 6.5, '#fff', 2);
-    forma(c, 'M-10-14C-4-8 8-8 13-14L9-5L5-10L1-5L-3-10L-6-6Z', '#fff', null, 0, 0, 2.5);
-  }),
-  fatuo: sprite(60, 76, 30, 66, c => { // fogo-fátuo
-    forma(c, 'M0-60C4-44 22-38 20-18C19-2 8 2 0-4C-8 4-20-2-20-18C-20-32-10-34-10-46C-6-42-4-50 0-60Z', '#4fe0d0', '#1d8fa3', -4, -4);
-    forma(c, 'M0-38C4-30 12-26 11-16C10-8-10-8-11-16C-11-24-4-28 0-38Z', '#d9fff4', null, 0, 0, 0);
-    olho(c, -6, -18, 4, INK); olho(c, 6, -18, 4, INK);
-  }),
-  porco: sprite(92, 70, 46, 62, c => { // queixada
-    forma(c, 'M-26-12L-26 1L-17 1L-16-10ZM14-12L14 1L23 1L24-12Z', '#4a332b', null);
-    forma(c, 'M-36-26C-36-48-12-54 6-48C26-52 40-38 38-22C36-8 16-4-4-6C-24-4-36-10-36-26Z', '#86604d', '#5a3d31');
-    forma(c, 'M-28-44L-22-56L-14-48L-6-58L0-49L8-57L12-47Z', '#33231d', null);
-    forma(c, 'M22-44L26-56L34-46Z', '#86604d', null);
-    forma(c, circ(36, -20, 9, 8), '#d99a86', '#a86a58', -2, -2); c.fillStyle = INK; c.fillRect(33, -22, 3, 4); c.fillRect(38, -22, 3, 4);
-    forma(c, 'M24-12C26-4 34-4 36-10', '#0000', null, 0, 0, 6); c.strokeStyle = '#fff6dc'; c.lineWidth = 3; c.stroke(new Path2D('M25-12C27-5 33-5 35-10'));
-    olho(c, 20, -32, 5, '#ffdd55', 2);
-  }),
-  jacare: sprite(110, 80, 55, 70, c => {
-    forma(c, 'M-22-10L-26 1L-12 1L-10-8ZM8-8L8 1L22 1L20-10Z', '#33652f', null);
-    forma(c, 'M-24-14C-40-14-50-22-50-34C-40-28-34-34-26-38C-16-58 16-58 24-40L24-10C8-2-14-4-24-14Z', '#5fae47', '#387a33');
-    forma(c, 'M-34-34L-32-46L-24-42L-18-58L-8-51L2-62L10-50Z', '#e8b93a', null, 0, 0, 3.5);
-    forma(c, 'M4-40C18-52 30-44 50-34C54-26 50-18 44-18L10-16C0-20-2-32 4-40Z', '#74c455', '#468d3b');
-    forma(c, 'M16-22L20-15L24-22L29-15L33-22L38-15L42-22Z', '#fff', null, 0, 0, 2.5);
-    olho(c, 14, -44, 7, '#ffdd55', 2);
-  }),
+  lenhador: gente('#e0a47e', '#d8402b', '#96261a', c => { forma(c, 'M-10-44C-4-34 14-34 19-45C18-26 2-24-4-30C-8-34-10-38-10-44Z', '#6b3f26', null, 0, 0, 3); capacete('#ffb02e', '#c97a10')(c); }, (c, m) => {
+    forma(c, 'M12-20L32-62L38-59L18-18Z', '#a0673f', null, 0, 0, 3); forma(c, 'M28-64L36-72C48-72 54-62 52-52L40-50L34-54Z', '#dfe9ee', '#8fa6b2', -2, -3, 3.5); m(18, -24); }),
+  cacador: gente('#c98a63', '#8b8a4a', '#5e5d2f', c => { forma(c, 'M-26-56C-14-64 22-64 36-55C26-49-14-49-26-56ZM-13-58C-13-82 20-82 20-58Z', '#b39a5c', '#7a6637', -3, -3); forma(c, 'M-13-60L20-60L20-65L-13-65Z', '#5e3d2c', null, 0, 0, 2); }, (c, m) => {
+    forma(c, 'M10-16L36-46L40-43L14-12Z', '#a0673f', null, 0, 0, 3); forma(c, 'M34-46C24-66 48-82 56-62C60-48 46-38 34-46Z', '#fff1d099', null, 0, 0, 4); c.strokeStyle = '#15110e88'; c.lineWidth = 1.8; c.beginPath(); for (const k of [0, 8, 16]) { c.moveTo(34 + k, -66); c.lineTo(38 + k, -46); c.moveTo(33, -62 + k * .8); c.lineTo(55, -64 + k * .8); } c.stroke(); m(17, -20); }),
+  motosserra: gente('#f0bd95', '#ff8a2b', '#c2560f', c => { capacete('#3fb4ff', '#1d6fb8')(c); forma(c, circ(-10, -50, 7, 8), '#c8352b', '#8b1f1c', -2, -2, 3.5); forma(c, 'M-15-28L16-28L16-22L-15-22Z', '#fff3a8', null, 0, 0, 2); }, (c, m) => {
+    forma(c, 'M26-28L56-26C60-24 60-18 56-16L26-15Z', '#dfe9ee', '#8fa6b2', 0, -4, 3); c.strokeStyle = INK; c.lineWidth = 2.5; for (let x = 32; x < 56; x += 6) { c.beginPath(); c.moveTo(x, -29); c.lineTo(x + 2, -25); c.moveTo(x, -13); c.lineTo(x + 2, -17); c.stroke(); } forma(c, 'M4-34L24-34L30-12L6-12Z', '#e8391c', '#9c1d0f', -2, -3, 3.5); m(14, -33); }),
+  incendiario: gente('#d99a72', '#4a4458', '#2d2938', c => { forma(c, 'M-18-44C-24-78 26-78 22-56C10-62-6-60-8-40Z', '#5d5670', '#3a3448', -3, -3); forma(c, 'M-4-46L20-46C20-36 12-32 6-32C0-34-4-38-4-46Z', '#c8352b', null, 0, 0, 3); }, (c, m) => {
+    forma(c, 'M16-16L30-50L36-48L22-13Z', '#a0673f', null, 0, 0, 3); chama(c, 34, -48, .62, .7); m(21, -24); }),
+  picape: sprite(120, 84, 60, 74, c => {
+    tronco(c, -52, -38, 44); tronco(c, -48, -50, 38); forma(c, 'M-56-32L-8-32L2-54C10-58 24-58 30-54L38-36L52-32L54-12L-56-12Z', '#4f9bd6', '#2c6699', -4, -5); forma(c, 'M6-50L24-50L30-36L2-36Z', '#d9f7ff', null, 0, 0, 3);
+    forma(c, 'M44-18L60-18L60-8L44-8Z', '#cfc6b4', null, 0, 0, 3.5); farol(c, 48, -26, 5); roda(c, -36, -10, 11); roda(c, 32, -10, 11); }),
+  trator: sprite(130, 104, 62, 92, c => {
+    forma(c, 'M-50-22C-52 4 30 4 30-18L30-26L-50-26Z', '#4a4640', '#2b2825', 0, -5); for (const x of [-36, -12, 12]) forma(c, circ(x, -12, 7), '#cfc6b4', null, 0, 0, 3);
+    forma(c, 'M-48-24L-48-46L-2-46L4-40L30-40L32-24Z', '#ffc928', '#d08a10', -4, -6); forma(c, 'M-42-46L-40-80L0-80L2-46Z', '#ffc928', '#d08a10', -4, -5); forma(c, 'M-33-50L-32-72L-7-72L-5-50Z', '#d9f7ff', null, 0, 0, 3);
+    forma(c, 'M12-40L12-60L19-60L19-40Z', '#4a4640', null, 0, 0, 3.5); farol(c, 23, -33, 5.5); forma(c, 'M36-16L30-22L46-26L46-14Z', '#4a4640', null); forma(c, 'M44-50C56-36 56-14 48 0L62 2C70-16 68-40 56-52Z', '#cfc6b4', '#847d70', -4, -2); }),
+  escavadeira: sprite(230, 210, 96, 192, c => {
+    forma(c, 'M-76-44C-94-30-92 2-70 4L56 4C76 2 78-30 62-44Z', '#4a4640', '#2b2825', 0, -8); for (const x of [-60, -30, 0, 30, 52]) forma(c, circ(x, -18, 11), '#cfc6b4', '#847d70', -2, -2, 3.5);
+    forma(c, 'M36-96L70-168L92-160L62-84Z', '#ffc928', '#d08a10', -4, -4); forma(c, 'M72-172L94-164L112-92L96-88Z', '#ffc928', '#d08a10', -4, -4); forma(c, circ(82, -164, 10), '#4a4640', null);
+    forma(c, 'M84-96L122-96C130-76 124-56 104-48L96-38L90-52L80-44L78-60L68-58C66-76 72-90 84-96Z', '#cfc6b4', '#847d70', -5, -6);
+    forma(c, 'M-82-46L-82-96C-80-106-60-110-46-108L42-108L54-46Z', '#ffc928', '#d08a10', -6, -8); forma(c, 'M-34-106L-30-166L28-166L38-106Z', '#ffc928', '#d08a10', -5, -6); forma(c, 'M-22-112L-19-154L20-154L27-112Z', '#d9f7ff', '#7fc4dc', 5, -5);
+    forma(c, 'M-60-106L-60-140L-48-140L-48-106Z', '#4a4640', null); farol(c, 8, -84, 11); farol(c, 36, -84, 11); forma(c, 'M-4-66L48-66L46-52L40-60L34-52L28-60L22-52L16-60L10-52L4-60L0-52Z', '#15110e', null, 0, 0, 3); c.fillStyle = INK; for (let x = -76; x < -14; x += 18) { c.beginPath(); c.moveTo(x, -50); c.lineTo(x + 9, -50); c.lineTo(x + 17, -62); c.lineTo(x + 8, -62); c.fill(); } }),
+  jamanta: sprite(220, 150, 112, 134, c => {
+    for (const [x, y, w] of [[-98, -44, 104], [-94, -60, 98], [-98, -76, 104], [-84, -92, 82]]) tronco(c, x, y, w); forma(c, 'M-104-36L60-36L60-22L-104-22Z', '#4a4640', null); for (const x of [-96, -46, 4]) forma(c, `M${x}-36L${x}-100L${x + 6}-100L${x + 6}-36Z`, '#4a4640', null, 0, 0, 3);
+    forma(c, 'M22-22L22-108C30-116 62-116 70-108L76-74L96-68L98-22Z', '#d8402b', '#96261a', -5, -7); forma(c, 'M34-102L62-102L68-76L34-76Z', '#d9f7ff', '#7fc4dc', 4, -5); forma(c, 'M10-36L10-124L18-124L18-36Z', '#cfc6b4', '#847d70', -3, 0);
+    forma(c, 'M70-46L102-46L102-36L70-36Z', '#cfc6b4', null, 0, 0, 3); forma(c, 'M74-30L106-30L106-14L74-14Z', '#cfc6b4', '#847d70', 0, -5); farol(c, 86, -56, 8); for (const x of [-86, -58, -2, 62]) roda(c, x, -14, 15); }),
+  comboio: sprite(120, 100, 52, 50, c => { // locomotiva vista de cima/lado, gira para onde vai
+    forma(c, 'M-48-26L-4-26L-4-22L34-22C44-20 46 20 34 22L-4 22L-4 26L-48 26Z', '#c8352b', '#8b1f1c', -4, -7); forma(c, 'M-42-18L-12-18L-12 18L-42 18Z', '#4a4640', '#2b2825', -3, -4); forma(c, circ(14, 0, 11), '#4a4640', '#2b2825', -2, -3); forma(c, circ(14, 0, 5), '#ff8a2b', null, 0, 0, 2);
+    forma(c, 'M36-26L62 0L36 26L40 0Z', '#cfc6b4', '#847d70', -3, -4); forma(c, circ(32, -12, 6), '#fff3a8', null, 0, 0, 3); forma(c, circ(32, 12, 6), '#fff3a8', null, 0, 0, 3); }),
+  vagao: sprite(56, 56, 28, 28, c => { forma(c, 'M-20-20L20-20L20 20L-20 20Z', '#4a4640', null); for (const y of [-12, 0, 12]) tronco(c, -18, y, 32); }, false),
+  mae: sprite(150, 190, 75, 176, c => { // Árvore-mãe
+    c.fillStyle = '#0005'; c.beginPath(); c.ellipse(6, 0, 52, 13, 0, 0, 7); c.fill();
+    forma(c, 'M-40 5C-22-8-22-40-26-70L28-70C24-40 24-8 44 5C26 2 18 8 8 5C0 10-10 10-16 5C-24 8-32 4-40 5Z', '#9a6744', '#63402a', -6, -4);
+    forma(c, 'M-58-66C-78-84-66-112-54-116C-60-146-22-166 2-160C34-168 62-142 56-118C76-106 74-78 56-66C40-52 24-64 6-56C-16-48-40-52-58-66Z', '#4fb35a', '#2a7a45', -8, -11);
+    c.strokeStyle = '#2a7a45'; c.lineWidth = 4; c.lineCap = 'round'; for (const [x, y] of [[-34, -112], [0, -134], [30, -112], [-10, -92], [22, -84]]) { c.beginPath(); c.arc(x, y, 9, .5, 2.6); c.stroke(); }
+    for (const [x, y, k] of [[-44, -92, '#ffc928'], [-20, -140, '#ff7ac0'], [26, -138, '#ffc928'], [48, -90, '#ff7ac0'], [6, -106, '#fff1d0']]) { for (let i = 0; i < 5; i++) { const a = i * 1.257; forma(c, circ(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 3.6), k, null, 0, 0, 2); } c.fillStyle = '#d9930d'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+    c.strokeStyle = INK; c.lineWidth = 3.5; for (const x of [-11, 13]) { c.beginPath(); c.arc(x, -40, 5.5, .3, 2.85); c.stroke(); } c.beginPath(); c.arc(1, -30, 7, .5, 2.65); c.stroke(); c.fillStyle = '#ff7a5c88'; for (const x of [-18, 20]) { c.beginPath(); c.arc(x, -30, 4, 0, 7); c.fill(); } }, false),
+  broto: sprite(40, 44, 20, 36, c => { forma(c, 'M-14 2C-10-5 10-5 14 2C8 6-8 6-14 2Z', '#6e4630', null, 0, 0, 3); forma(c, 'M-2 0L-1-18L2-18L2 0Z', '#4fa84d', null, 0, 0, 2.5); forma(c, 'M0-16C-4-28-16-26-16-22C-14-14-6-12 0-16ZM1-17C4-32 16-30 17-25C14-16 6-13 1-17Z', '#7be08a', '#3f9a50', -2, -3, 3); }, false),
+  semente: sprite(34, 38, 17, 26, c => { forma(c, 'M0 8C-12 6-12-8 0-12C12-8 12 6 0 8Z', '#c98a4b', '#8a5a2b', -3, -3, 3); forma(c, 'M0-11C-2-20 8-24 13-20C12-12 6-9 0-11Z', '#7be08a', null, 0, 0, 2.5); }, false),
   mapinguari: sprite(190, 200, 95, 184, c => {
     forma(c, 'M-40-30L-46 2L-12 2L-8-26ZM8-26L12 2L46 2L40-30Z', '#6e2f1d', '#4a1d12');
     forma(c, 'M-52-120C-84-110-88-60-76-34L-52-36C-56-64-50-80-40-92ZM52-120C84-110 88-60 76-34L52-36C56-64 50-80 40-92Z', '#a4492b', '#6e2f1d');
@@ -125,10 +139,6 @@ const SPR = {
     forma(c, 'M-5-98L-10-108M5-98L10-108', '#0000', null, 0, 0, 5);
     c.fillStyle = '#c8352b'; for (let i = -3; i < 4; i++) { c.beginPath(); c.arc(i * 15, -14 + Math.abs(i) * -1, 3.5, 0, 7); if (Math.abs(i) > 1) c.fill(); }
   }, false),
-  lenha: sprite(90, 50, 45, 36, c => {
-    for (const a of [-.35, .35]) { c.save(); c.translate(0, -5); c.rotate(a); forma(c, 'M-28-6L28-6L28 6L-28 6Z', '#8a5f42', '#5e3d2c', 0, -4); forma(c, circ(a < 0 ? 28 : -28, 0, 5, 6), '#e0b27c', null, 0, 0, 3); c.restore(); }
-    for (const [x, y] of [[-34, 2], [-20, 9], [0, 11], [20, 9], [34, 2]]) forma(c, circ(x, y, 7, 5), '#a9a59b', '#6c6a66', -1, -2, 3);
-  }, false),
   // lugares secretos e enfeites
   jaula: sprite(120, 120, 60, 104, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 50, 11, 0, 0, 7); c.fill(); forma(c, 'M-46-84C-40-98 40-98 46-84L46-74L-46-74Z', '#a87450', '#6e4630', 0, -5); forma(c, 'M-48-8L48-8L48 4L-48 4Z', '#a87450', '#6e4630', 0, -4); for (const x of [-42, -21, 0, 21, 42]) forma(c, `M${x - 3}-76L${x + 3}-76L${x + 3}-6L${x - 3}-6Z`, '#c98e62', null, 0, 0, 3); }, false),
   altar: sprite(130, 140, 65, 122, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 56, 12, 0, 0, 7); c.fill(); forma(c, 'M-50 2L-44-16L44-16L50 2Z', '#a9a59b', '#6c6a66', -3, -4); forma(c, 'M-34-16L-28-50L28-50L34-16Z', '#bdb9ae', '#7b7872', -5, 0); forma(c, 'M-42-50L42-50L42-62L-42-62Z', '#a9a59b', '#6c6a66', 0, -4); forma(c, 'M0-22C-16-32-12-46-4-44C-1-43 0-41 0-39C0-41 1-43 4-44C12-46 16-32 0-22Z', '#ff3b4e', null, 0, 0, 3); forma(c, 'M-26-62C-22-74 22-74 26-62Z', '#5d2c70', null); for (const x of [-34, 34]) { forma(c, `M${x - 5}-62L${x - 5}-80L${x + 5}-80L${x + 5}-62Z`, '#fff1d0', null, 0, 0, 3); chama(c, x, -81, .34, x); } chama(c, 0, -70, .8, 1, ['#8a2fc0', '#d86bff', '#ffe0ff']); }, false),
@@ -139,7 +149,6 @@ const SPR = {
   lanterna: sprite(50, 100, 25, 88, c => { forma(c, 'M-4 2L-3-74L3-74L4 2Z', '#8a5f42', null, 0, 0, 3.5); forma(c, 'M-12-52C-14-72 14-72 12-52C12-40-12-40-12-52Z', '#ffe15a', '#ff8a2b', -3, -4); forma(c, 'M-9-66L9-66L6-74L-6-74Z', '#c8352b', null, 0, 0, 3); }, false),
   chave: sprite(44, 44, 22, 30, c => { forma(c, 'M-2-6L14 10L10 14L6 10L3 13L-1 9L2 6L-6-2Z', '#ffd23f', '#d9930d', -2, -2, 3); forma(c, circ(-8, -10, 8), '#ffd23f', '#d9930d', -2, -2, 3); forma(c, circ(-9, -11, 3), INK, null, 0, 0, 1); }, false),
   // itens soltos
-  madeira: sprite(40, 30, 20, 20, c => { forma(c, 'M-12-6L10-6L10 6L-12 6Z', '#a06b45', '#6e4630', 0, -4, 3); forma(c, circ(11, 0, 4.5, 6), '#edc08a', null, 0, 0, 3); }, false),
   xp: sprite(28, 32, 14, 20, c => forma(c, 'M0-12C8-6 9 2 0 9C-9 2-8-6 0-12Z', '#5df0c0', '#1f9f85', -2, -3, 3), false),
   moeda: sprite(32, 32, 16, 16, c => { forma(c, circ(0, 0, 10), '#ffd23f', '#d9930d', -2, -2, 3); forma(c, 'M0-5L0 5', '#0000', null, 0, 0, 3); }, false),
   cura: sprite(40, 40, 20, 22, c => { forma(c, 'M-3-8C-4-14 2-17 5-16', '#0000', null, 0, 0, 4); forma(c, circ(-4, 0, 9), '#e2382f', '#9c1d1f', -2, -3, 3); forma(c, circ(6, 2, 8), '#e2382f', '#9c1d1f', -2, -3, 3); }, false),
@@ -207,7 +216,7 @@ Object.assign(SPR, {
     for (const x of [-44, 30]) forma(c, `M${x}-88L${x + 14}-90L${x + 14} 2L${x} 2Z`, '#ffc928', '#d9930d', -3, 0); forma(c, 'M-60-52L60-52L60-38L-60-38Z', '#ffc928', '#d9930d', 0, -4); forma(c, 'M-12-58L12-58L12-28C4-22-4-22-12-28Z', '#ffe98a', '#d9930d', -3, -3); c.fillStyle = INK; c.beginPath(); c.arc(0, -44, 4, 0, 7); c.fill(); c.fillRect(-1.5, -44, 3, 10);
   }, false),
 });
-SPR.fogueira = sprite(90, 90, 45, 72, c => { por(c, SPR.lenha); chama(c, 0, -8, 1, .4); }, false);
+SPR.fogueira = SPR.mae; // chave antiga do acampamento
 // miniatura quadrada de qualquer sprite, para os menus
 const MINI = {}; const mini = n => MINI[n] || (MINI[n] = (() => { const s = SPR[n], k = 2 * 60 / Math.max(s.w, s.h), a = document.createElement('canvas'); a.width = a.height = 128; a.getContext('2d').drawImage(s.a, 64 - s.w * k / 2, 64 - s.h * k / 2, s.w * k, s.h * k); return a.toDataURL(); })());
 const mi = n => `<img class="ic" alt="" src="${mini(n)}">`;
@@ -217,11 +226,12 @@ function desLamina(c, el, t) {
   const E = ELEM[el], k = 1 + Math.min(t - 1, 6) * .07;
   c.save(); c.scale(k, k);
   forma(c, 'M-28-4L-8-4L-8 4L-28 4C-32 4-32-4-28-4Z', '#a0673f', '#6b3f26', 0, -3, 3);
-  const d = el === 'aco' ? 'M-8-8L22-9C32-8 34 2 28 9C16 6 4 7-8 6Z'
+  const d = el === 'aco' ? 'M-9 0C-2-13 20-15 36-1C20 12-2 12-9 0Z'
     : el === 'fogo' ? 'M-8-7C0-14 8-8 14-14C18-8 26-12 34-4C26 0 24 8 16 6C8 12 2 6-8 6Z'
     : el === 'gelo' ? 'M-8-6L6-12L12-7L24-11L36 0L24 8L14 6L6 10L-8 5Z'
     : 'M-8-6L12-12L10-5L30-9L22-1L36 2L8 10L12 4L-8 6Z';
   forma(c, d, E.cor, E.som, 0, -5, 3);
+  if (el === 'aco') { c.strokeStyle = '#4f8a2c'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-5, 0); c.lineTo(28, -1); c.moveTo(5, 0); c.lineTo(11, -6); c.moveTo(14, 0); c.lineTo(20, -5); c.stroke(); }
   if (t >= 3) forma(c, circ(-9, 0, 5), t >= 5 ? '#ff5db1' : '#ffc928', null, 0, 0, 3);
   c.restore();
 }
@@ -279,9 +289,9 @@ const ICONE = {
   cuia: P('M4 28L60 28C60 48 48 58 32 58C16 58 4 48 4 28Z', '#8a5f42') + P('M4 28C10 16 54 16 60 28C50 36 14 36 4 28Z', '#5a2a78'),
   cesto: P('M14 26C14 2 50 2 50 26', 'none', 6) + P('M6 26L58 26L50 58L14 58Z', '#dcae5c') + P('M10 40L54 40M24 27L26 57M40 27L38 57', 'none', 3),
   moeda: P('M6 32A26 26 0 1 1 58 32A26 26 0 1 1 6 32Z', '#ffd23f') + P('M18 36C22 22 40 20 46 30L52 26L50 40C40 44 28 44 18 36Z', '#e0559a', 3),
-  madeira: P('M6 22L48 22L48 46L6 46Z', '#a06b45') + P('M40 34A8 12 0 1 1 56 34A8 12 0 1 1 40 34Z', '#edc08a'),
+semente: P('M30 58C8 54 8 28 30 20C52 28 52 54 30 58Z', '#c98a4b') + P('M30 22C26 6 44 0 56 6C54 20 42 26 30 22Z', '#7be08a'),
   pata: P('M32 30C44 30 52 42 48 52C44 60 36 54 32 54C28 54 20 60 16 52C12 42 20 30 32 30Z', '#d9642c') + [[10, 28], [23, 14], [41, 14], [54, 28]].map(([x, y]) => P(`M${x - 6} ${y}a6 8 0 1 0 12 0a6 8 0 1 0-12 0Z`, '#d9642c', 3.5)).join(''),
-  tora: P('M6 34L40 34L40 54L6 54Z', '#a06b45') + P('M34 44A7 10 0 1 1 48 44A7 10 0 1 1 34 44Z', '#edc08a') + P('M14 12L48 12L48 32L14 32Z', '#a06b45') + P('M42 22A7 10 0 1 1 56 22A7 10 0 1 1 42 22Z', '#edc08a'),
+  muda: P('M12 42L52 42L46 62L18 62Z', '#c86a3a') + P('M32 42L32 24', 'none') + P('M32 28C28 8 8 10 6 16C8 30 22 34 32 28Z', '#7be08a') + P('M32 24C36 4 54 2 59 9C56 24 42 30 32 24Z', '#4fb35a'),
   fruta: P('M4 32L60 32L52 60L12 60Z', '#b9825b') + P('M8 30A11 11 0 1 1 30 30ZM34 30A11 11 0 1 1 56 30Z', '#e2382f') + P('M20 26A12 12 0 1 1 44 26A12 12 0 1 1 20 26Z', '#ff8a2b') + P('M32 14C34 4 44 2 48 6C46 14 40 16 32 14Z', '#4fa84d'),
   chave: P('M26 30L54 52L48 60L42 55L37 61L30 55L35 49L20 37Z', '#ffd23f') + P('M4 20A16 16 0 1 1 36 20A16 16 0 1 1 4 20Z', '#ffd23f') + P('M14 20A6 6 0 1 1 26 20A6 6 0 1 1 14 20Z', INK, 1),
   coracao: P('M32 58C4 38 2 14 18 8C26 6 32 14 32 18C32 14 38 6 46 8C62 14 60 38 32 58Z', '#ff3b4e'),

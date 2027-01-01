@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   await p.goto('file://' + path.resolve(__dirname, '../index.html')); const ev = (f, a) => p.evaluate(f, a);
   // passos manuais: o laço da tela não interfere
   await ev(() => { window.tAnda = s => { for (let i = 0; i < s * 60 && rodando; i++) { passo(1 / 60); eventos(); } }; window.tVai = k => { const l = G.locais.find(l => l.k === k); G.p.x = l.x; G.p.y = l.y + 35; G.p.inv = 99; return l; }; window.limpa = l => { for (const e of [...G.ini]) if (e.de === l) { e.vida = .01; fere(e, 1e6); } };
-    window.tNovo = o => { comeca({ fase: 1, ...o }); G.p.vida = G.p.vidaMax = 1e6; G.p.inv = 99; }; SAVE.viu = true; SAVE.fase = 5; window.tSo = k => { G.locais = []; poeLocal(k, 1, 11); }; });
+    window.tNovo = o => { comeca({ fase: 1, ...o }); G.p.vida = G.p.vidaMax = 1e6; G.p.inv = 99; }; SAVE.guia = true; SAVE.fase = 5; window.tSo = k => { G.locais = []; poeLocal(k, 1, 11); }; });
   const r = {};
   // baú -> guardião -> chave -> caverna -> arma -> volta
   r.bau = await ev(() => { tNovo(); tSo('bau'); const l = tVai('bau'); tAnda(1); const g = G.ini.some(e => e.de === l && e.elite); limpa(l); tAnda(.1); const n = l.modo; for (const i of G.itens) if (i.k === 'chave') { i.x = G.p.x; i.y = G.p.y; } tAnda(1); return [g, n, G.chaves, G.nSeg]; }); assert.deepEqual(r.bau, [true, 'feito', 1, 1]);
@@ -25,7 +25,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   await p.tap('[data-bau=mata]'); assert.equal(await ev(() => SAVE.moedas), 1000); await p.tap('#bPremio'); await p.tap('[data-skin=azul]'); await p.tap('[data-decor=bandeira]'); assert.deepEqual(await ev(() => [SAVE.moedas, SAVE.skin, SAVE.decor[0]]), [450, 'azul', 'bandeira']); assert(await p.isDisabled('[data-bau=lenda]'));
   await p.tap('nav [data-aba=abaAmu]'); await p.tap('#abaAmu [data-aba=abaArmas]'); await p.tap('#listaArmas [data-arma]:not(:disabled):not([data-arma=facao])'); assert.notEqual(await ev(() => SAVE.arma), 'facao');
   for (const a of ['abaAlbum', 'abaLoja', 'abaArmas']) assert(await ev(a => { aba(a); return document.documentElement.scrollWidth <= innerWidth && $(a).scrollWidth <= $(a).clientWidth + 1; }, a), a + ' cabe');
-  r.armas = await ev(() => { const o = []; for (const k in ARMA) { SAVE.armas[k] = 1; SAVE.arma = k; tNovo(); tAnda(3); derruba: for (let i = 0; i < 20; i++) cortaArv(cel(G.p.x) + 6, cel(G.p.y) + i - 10, 1e5); tAnda(1); desenha(.016); o.push(G.p.lam[0].el); rodando = false; } return o.length; }); assert.equal(r.armas, 8);
+  r.armas = await ev(() => { const o = []; for (const k in ARMA) { SAVE.armas[k] = 1; SAVE.arma = k; tNovo(); tAnda(3); for (let i = 0; i < 9; i++) cai(cel(G.p.x) + 6, cel(G.p.y) + i - 4); for (const t of [...G.tocos]) planta(t, 1); tAnda(1); desenha(.016); o.push(G.p.lam[0].el); rodando = false; } return o.length; }); assert.equal(r.armas, 8);
   r.album = await ev(() => { SAVE.arma = 'facao'; const a = completa('armas'); tNovo(); const g = G.p.giro; delete SAVE.armas.foice; tNovo(); rodando = false; return [a, g > G.p.giro]; }); assert.deepEqual(r.album, [true, true]);
   await p.reload(); assert.equal(await ev(() => SAVE.skin), 'azul', 'salva'); assert.deepEqual(erros, []); console.log('segredos ok'); await b.close();
 })().catch(e => { console.error(String(e.stack).slice(0, 900)); process.exit(1); });

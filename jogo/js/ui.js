@@ -19,16 +19,17 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- avisos ----------
 function aviso(s, t = 1.8) { $('aviso').textContent = s; $('aviso').classList.add('on'); avisoT = t; }
-const FOG = ['', 'Fogueira acesa: fique perto para curar', 'A fogueira agora atira brasas', 'Brasas mais fortes', 'Fogueira no máximo'];
+const MAE = ['', 'A Árvore-mãe cresceu: fique perto para curar', 'A Árvore-mãe agora atira sementes', 'Sementes mais fortes', 'Árvore-mãe no máximo'];
 function eventos() {
   while (EV.length) {
     const e = EV.shift();
-    if (e.k === 'onda') aviso(e.n > 1 ? 'Onda ' + e.n : !SAVE.viu ? 'Arraste para andar. As lâminas cortam sozinhas' : G.inf ? 'Noite sem fim' : G.F.txt, e.n > 1 ? 1.6 : 3.5);
+    if (e.k === 'onda') aviso(e.n > 1 ? 'Onda ' + e.n : !SAVE.guia ? 'Arraste para andar. As lâminas expulsam os invasores' : G.inf ? 'Noite sem fim' : G.F.txt, e.n > 1 ? 1.6 : 3.5);
     if (e.k === 'chefe') { aviso(e.nome + ' chegou', 2.2); SOM.toca('estrondo'); SOM.intenso = true; }
     if (e.k === 'chefeMorto') { if (!e.mais) { SOM.intenso = false; aviso('Chefe derrotado', 2); } SOM.toca('vitoria'); if (G.inf) G.premios = [...(G.premios || []), daAmuleto()]; }
-    if (e.k === 'fogueira') aviso(FOG[e.n], 2.4); if (e.k === 'furiaPronta') aviso('Fúria pronta', 1.2); if (e.k === 'renasceu') aviso(G.vidas > 1 ? `Restam ${G.vidas} corações` : G.vidas ? 'Último coração' : 'Sem corações: cuidado', 2.2); if (e.k === 'coracao') aviso('Você achou um coração', 2.2);
+    if (e.k === 'fogueira') aviso(MAE[e.n], 2.4); if (e.k === 'furiaPronta') aviso('Fúria pronta', 1.2); if (e.k === 'renasceu') aviso(G.vidas > 1 ? `Restam ${G.vidas} corações` : G.vidas ? 'Último coração' : 'Sem corações: cuidado', 2.2); if (e.k === 'coracao') aviso('Você achou um coração', 2.2);
     if (e.k === 'lamina') { slots(); if (e.fundiu) aviso(`${ELEM[e.el].nome} subiu para o nível ${e.t}`, 1.5); }
     if (e.k === 'achou') aviso('Você achou: ' + e.nome, 2); if (e.k === 'msg') aviso(e.t, 2); if (e.k === 'chave') aviso('Chave da caverna', 2); if (e.k === 'mascateChegou') aviso('O mascate chegou: siga a seta verde', 2.6);
+    if (e.k === 'guardiao') aviso(e.nome + ' veio socorrer a mata', 2.8);
     if (e.k === 'solto') aviso(e.nome + ' luta com você até o fim', 2.4); if (e.k === 'caverna') aviso('Sobreviva 40 segundos', 2.4);
     if (e.k === 'mascate' && rodando) abreMascate(e.l); if (e.k === 'relíquia') { const a = sorteiaArma(Math.random() < .3 ? 'lendaria' : 'rara'); mostraPremio('Tesouro da caverna', [daArma(a)]); }
     if (e.k === 'cartas' && rodando) abreCartas(); if (e.k === 'fim') fim(e.venceu);
@@ -41,12 +42,13 @@ function hud(dt) {
   poe('ondaBar', q(G.cav ? G.cav.t / 40 : ch ? 1 : Math.min(1, G.tOnda / CFG.durOnda)), esc); if ((qMini = (qMini + 1) % 12) === 0) minimapa(); const pg = perigo(); poe('perigo', G.cav || pg < .15 ? '' : 'Moedas x' + (1 + 1.8 * pg).toFixed(1).replace('.', ','), (e, v) => e.textContent = v); poe('chaves', G.chaves, (e, v) => e.innerHTML = v ? ic('chave') + ' ' + v : '');
   poe('ondaTxt', G.cav ? `Caverna: ${Math.ceil(G.cav.t)} s` : ch ? 'Chefe' : G.inf ? 'Onda ' + G.onda : `Onda ${n} de ${CFG.ondas + 1}`, (e, v) => e.textContent = v);
   poe('vidas', G.vidas, (e, v) => e.innerHTML = Array.from({ length: Math.max(tem('fragil') ? 2 : CFG.vidas, v) }, (_, i) => mi('coracao').replace('"ic"', i < v ? '"ic"' : '"ic foi"')).join(''));
+  const vm = vidaMata(); poe('mataBar', q(vm), esc); poe('mataTxt', `Mata ${Math.ceil(vm * 100)}%`, (e, v) => e.textContent = v); poe('mataV', vm < .4 ? 'ruim' : vm < .7 ? 'meio' : 'boa', (e, v) => e.className = v);
   poe('xpBar', q(G.xp / CFG.xp(G.nivel)), esc); poe('xpTxt', 'Nível ' + G.nivel, (e, v) => e.textContent = v);
-  poe('hMadeira', G.madeira, (e, v) => e.innerHTML = ic('madeira') + ' ' + v); poe('hMoeda', Math.floor(G.moedas), (e, v) => e.innerHTML = ic('moeda') + ' ' + v);
+  poe('hSemente', G.sementes, (e, v) => e.innerHTML = ic('semente') + ' ' + v); poe('hMoeda', Math.floor(G.moedas), (e, v) => e.innerHTML = ic('moeda') + ' ' + v);
   poe('furiaBar', q(G.furiaT > 0 ? G.furiaT / CFG.furiaDur : G.furia / 100), (e, v) => e.style.transform = `scaleY(${v})`); poe('bFuria', G.furia >= 100, (e, v) => e.classList.toggle('pronta', v));
   poe('chefe', !!G.chefe, (e, v) => e.hidden = !v); if (G.chefe) { poe('chefeNome', G.chefe.nome, (e, v) => e.textContent = v); poe('chefeBar', q(Math.max(0, G.chefe.vida / G.chefe.max)), esc); }
   if (avisoT > 0 && (avisoT -= dt) <= 0) $('aviso').classList.remove('on');
-  if (!SAVE.viu) { if (dica === 0 && G.madeira >= 8) { dica = 1; aviso('Leve a madeira até a fogueira', 3); } else if (dica === 1 && G.fog.nv) { dica = 2; } else if (dica === 2 && G.t > 45) { dica = 3; aviso('Corte ipês amarelos: eles guardam lâminas', 3.5); SAVE.viu = true; salvar(); } }
+  if (!SAVE.guia) { if (dica === 0 && G.tocos.length && G.sementes > 0 && G.t > 6) { dica = 1; aviso('Passe por um toco para replantar', 3.2); } else if (dica === 1 && G.sementes >= 10) { dica = 2; aviso('Sementes de sobra? Leve à Árvore-mãe', 3.2); } else if (dica === 2 && G.t > 45) { dica = 3; aviso('Toque nos ipês em flor: eles dão lâminas', 3.5); SAVE.guia = true; salvar(); } }
 }
 
 // ---------- partida ----------
@@ -61,13 +63,13 @@ function abreCartas() {
 }
 $('bTrocar').onclick = () => { if (G.trocas) { G.trocas--; abreCartas(); } };
 function daAmuleto() { const ids = Object.keys(AMULETO), novos = ids.filter(i => !SAVE.amu[i]), id = novos.length && Math.random() < .75 ? escolhe(novos) : escolhe(ids); SAVE.amu[id] = (SAVE.amu[id] || 0) + 1; if (SAVE.amu[id] === 1 && SAVE.eq.length < 3) SAVE.eq.push(id); salvar(); return id; }
-function guarda(venceu) { const mult = 1 + G.pactos.reduce((s, k) => s + (PACTO[k].moedas || 0), 0), g = Math.round((G.moedas + (venceu ? 50 + 25 * G.fase : 0)) * mult); SAVE.moedas += g; G.ganhoT = Math.round(G.toras * .1 * (venceu ? 1.5 : 1) * (tem('fome') ? 2 : 1)); SAVE.toras += G.ganhoT; if (G.inf) SAVE.recInf = Math.max(SAVE.recInf, G.onda); salvar(); return g; }
+function guarda(venceu) { const mult = 1 + G.pactos.reduce((s, k) => s + (PACTO[k].moedas || 0), 0), g = Math.round((G.moedas + (venceu ? 50 + 25 * G.fase : 0)) * mult); SAVE.moedas += g; G.ganhoT = Math.round(G.toras * .1 * (venceu ? 1.5 : 1) * (tem('fome') ? 2 : 1)); SAVE.toras += G.ganhoT; SAVE.plantadas += G.plantadas; if (G.inf) SAVE.recInf = Math.max(SAVE.recInf, G.onda); salvar(); return g; }
 function fim(venceu) {
   rodando = false; solta(); mostra('hud', 0); SOM.intenso = false; const rec = G.inf && G.onda > SAVE.recInf, g = guarda(venceu), feitas = venceu && !G.inf ? fazMissoes() : [], prem = venceu ? [] : G.premios || [], bau = venceu ? abreBau() : prem.map(i => ({ h: ic(i), c: 'ouro', q: 1, t: AMULETO[i].nome }));
   if (venceu && G.fase === SAVE.fase) { SAVE.fase++; salvar(); }
-  $('fimTit').textContent = venceu ? 'A mata agradece' : rec ? 'Novo recorde' : 'A mata te engoliu'; const s = Math.round(G.t);
-  const L = [['Onda', G.inf ? G.onda : ehChefe() ? 'Chefe' : ondaLocal()], ['Tempo', `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`], ['Inimigos', G.mortes], ['Árvores', G.arvores], ['Moedas', g], ['Toras', G.ganhoT]]; if (venceu) L.splice(0, 1, ['Corações perdidos', G.perdidos]);
-  $('fimCorpo').innerHTML = L.map(l => `<div><span>${l[0]}</span><span>${l[1]}</span></div>`).join('') + (venceu ? `<div class="est" style="justify-content:center;border:0;order:-1">${est(estrelas(G.perdidos))}</div>` + mi('bau').replace('ic', 'bau') : '') + feitas.map(k => `<div class="mis" style="border:0">${ic('estrela')}<span>${MISSAO[k].txt}</span><span>+${premioMissao(G.fase)} ${ic('moeda')}</span></div>`).join('') + (bau.length ? `<div class="bauG">${bau.map((t, i) => `<div class="tile ${t.c}" style="animation-delay:${.5 + i * .18}s;border:3px solid var(--tinta);padding:0">${t.h}<b>x${t.q}</b></div>`).join('')}</div><p style="margin:4px 0">${bau.map(t => t.t).join(', ')}</p>` : '');
+  $('fimTit').textContent = venceu ? 'A mata está de pé' : rec ? 'Novo recorde' : G.motivo === 'mata' ? 'A mata caiu' : 'Você caiu pela mata'; const s = Math.round(G.t);
+  const L = [['Onda', G.inf ? G.onda : ehChefe() ? 'Chefe' : ondaLocal()], ['Tempo', `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`], ['Invasores expulsos', G.mortes], ['Árvores replantadas', G.plantadas], ['Vida da mata', Math.ceil(vidaMata() * 100) + '%'], ['Moedas', g], ['Mudas', G.ganhoT]]; if (venceu) L.shift();
+  $('fimCorpo').innerHTML = L.map(l => `<div><span>${l[0]}</span><span>${l[1]}</span></div>`).join('') + (venceu ? `<div class="est" style="justify-content:center;border:0;order:-1">${est(estrelas(vidaMata()))}</div>` + mi('bau').replace('ic', 'bau') : '') + feitas.map(k => `<div class="mis" style="border:0">${ic('estrela')}<span>${MISSAO[k].txt}</span><span>+${premioMissao(G.fase)} ${ic('moeda')}</span></div>`).join('') + (bau.length ? `<div class="bauG">${bau.map((t, i) => `<div class="tile ${t.c}" style="animation-delay:${.5 + i * .18}s;border:3px solid var(--tinta);padding:0">${t.h}<b>x${t.q}</b></div>`).join('')}</div><p style="margin:4px 0">${bau.map(t => t.t).join(', ')}</p>` : '');
   $('bDeNovo').textContent = venceu ? 'Próxima fase' : 'Tentar de novo'; $('bDeNovo').onclick = () => comeca(venceu ? { fase: G.fase + 1 } : G.op); faseSel = Math.min(SAVE.fase, venceu ? G.fase + 1 : G.fase); mostra('fim', 1);
 }
 $('bFuria').addEventListener('pointerdown', e => { e.preventDefault(); if (rodando) IN.furia = true; });
@@ -77,7 +79,7 @@ $('bPausa').onclick = pausa; $('bVoltar').onclick = volta; $('bSair').onclick = 
 function menu() { rodando = false; EV.length = 0; for (const i of ['hud', 'fim', 'pausa', 'cartas', 'mapa', 'prep', 'mascate', 'premio']) mostra(i, 0); mostra('menu', 1); aba('abaJogar'); }
 function aba(a) { verCamp = a === 'abaCamp'; for (const i of ['abaJogar', 'abaForja', 'abaAmu', 'abaBichos', 'abaCamp', 'abaArmas', 'abaAlbum', 'abaLoja']) mostra(i, i === a); abaAtual = a; pinta(); }
 function pinta() {
-  $('mMoedas').innerHTML = ic('moeda') + ' ' + SAVE.moedas; $('mToras').innerHTML = ic('tora') + ' ' + SAVE.toras; rotSom(); faseSel = Math.max(1, Math.min(SAVE.fase, faseSel)); const F = fase(faseSel);
+  $('mMoedas').innerHTML = ic('moeda') + ' ' + SAVE.moedas; $('mToras').innerHTML = ic('muda') + ' ' + SAVE.toras; rotSom(); faseSel = Math.max(1, Math.min(SAVE.fase, faseSel)); const F = fase(faseSel);
   $('faseNome').textContent = `${faseSel}. ${nomeFase(faseSel)}`; $('faseSub').textContent = F.txt; $('faseEst').className = 'est'; $('faseEst').innerHTML = est(SAVE.estrelas[faseSel] || 0); $('tesouros').innerHTML = F.tes.map(i => `<div class="tile raro ${SAVE.amu[i] ? 'tem' : ''}" title="${AMULETO[i].nome}">${ic(i)}</div>`).join('') + `<div class="tile" title="${CHEFE[F.chefe].nome}">${mi(F.chefe)}</div>`; $('bAnt').disabled = faseSel < 2; $('bProx').disabled = faseSel >= SAVE.fase;
   $('bInf').disabled = SAVE.fase < 2; $('bInf').textContent = SAVE.fase < 2 ? 'Noite sem fim: vença a fase 1' : 'Noite sem fim' + (SAVE.recInf ? ` (recorde: onda ${SAVE.recInf})` : '');
   if (!G || !G.vitrine || G.fase !== faseSel) { novoJogo({ fase: faseSel, vitrine: true }); G.p.lam = ['aco', 'fogo', 'gelo', 'raio'].map(el => ({ el, t: 3 })); G.p.y = 112; }
@@ -99,7 +101,7 @@ const daPegadas = (k, n) => { SAVE.bichos[k].p += n; return { h: mi(k), c: '', q
 function abreBauLoja(t) {
   const T = [], meus = Object.keys(SAVE.bichos);
   if (t === 'lenda') T.push(daArma(sorteiaArma(Math.random() < .2 ? 'lendaria' : 'rara')), daPegadas(escolhe(meus), 6));
-  else for (let i = 0; i < 3; i++) { const r = Math.random(); if (r < .01) T.push(daArma(sorteiaArma('lendaria'))); else if (r < .05) T.push(daArma(sorteiaArma('rara'))); else if (r < .2) T.push(daArma(sorteiaArma('comum'))); else if (r < .65) T.push(daPegadas(escolhe(meus), 3)); else { const n = 12 + (Math.random() * 9 | 0); SAVE.toras += n; T.push({ h: ic('tora'), c: '', q: n, t: n + ' toras' }); } }
+  else for (let i = 0; i < 3; i++) { const r = Math.random(); if (r < .01) T.push(daArma(sorteiaArma('lendaria'))); else if (r < .05) T.push(daArma(sorteiaArma('rara'))); else if (r < .2) T.push(daArma(sorteiaArma('comum'))); else if (r < .65) T.push(daPegadas(escolhe(meus), 3)); else { const n = 12 + (Math.random() * 9 | 0); SAVE.toras += n; T.push({ h: ic('muda'), c: '', q: n, t: n + ' mudas' }); } }
   salvar(); mostraPremio(BAU[t].nome, T);
 }
 let voltaPremio = false;
@@ -142,11 +144,12 @@ function pintaExtra() {
   document.querySelector('nav').innerHTML = ABAS.map(([a, t, i]) => `<button data-aba="${a}" class="${a === (PAI[abaAtual] || abaAtual) ? 'on' : novo[a] ? 'novo' : ''}">${i()}<span>${t}</span></button>`).join('');
   document.querySelectorAll('.sub').forEach(s => s.innerHTML = SUB[s.dataset.g].map(([a, t]) => `<button data-aba="${a}" class="${a === abaAtual ? 'on' : ''}">${t}</button>`).join(''));
   pintaColecao();
+  $('txtCamp').textContent = 'Cada partida rende mudas. Com elas a base cresce e ajuda na luta.' + (SAVE.plantadas ? ` Você já replantou ${SAVE.plantadas} árvores.` : '');
   $('txtBichos').textContent = maxComp() > 1 ? 'Dois lutam ao seu lado. Pegadas vêm dos baús das fases.' : 'Um luta ao seu lado. Com a Toca no nível 3, são dois. Pegadas vêm dos baús das fases.';
   $('listaBichos').innerHTML = Object.entries(BICHO).map(([k, B]) => { const b = SAVE.bichos[k], eq = SAVE.comp.includes(k), c = b && custoBicho(b.n);
     return `<div class="linha ${b ? '' : 'nao'} ${eq ? 'eq' : ''}">${mi(k)}<span><strong>${B.nome}${b ? ' ' + b.n : ''}</strong><small>${B.txt}. ${b ? `Dano ${Math.round(B.dano * danoBicho(b.n))}. Pegadas ${b.p} de ${c.p}` : `Vença a fase ${B.abre}`}</small></span><div style="display:grid;gap:6px">${b ? `<button data-e="${k}">${eq ? 'Comigo' : 'Levar'}</button><button data-s="${k}" ${podeBicho(k) ? '' : 'disabled'}>${ic('moeda')} ${c.m}</button>` : ic('cadeado')}</div></div>`; }).join('');
   $('listaCamp').innerHTML = Object.entries(CAMP).map(([k, B]) => { const n = SAVE.camp[k] || 0, c = custoCamp(n), top = n >= B.max;
-    return `<div class="linha">${mi(k === 'cerca' ? 'estaca' : k)}<span><strong>${B.nome} ${n || ''}</strong><small>${(top ? '' : n ? `Nível ${n + 1}: ` : 'Construir: ') + B.txt(top ? n : n + 1)}</small></span><button data-c="${k}" ${podeCamp(k) ? '' : 'disabled'}>${top ? 'Máximo' : `<span class="custo"><span>${ic('tora')} ${c.t}</span><span>${ic('moeda')} ${c.m}</span></span>`}</button></div>`; }).join('');
+    return `<div class="linha">${mi(k === 'cerca' ? 'estaca' : k)}<span><strong>${B.nome} ${n || ''}</strong><small>${(top ? '' : n ? `Nível ${n + 1}: ` : 'Construir: ') + B.txt(top ? n : n + 1)}</small></span><button data-c="${k}" ${podeCamp(k) ? '' : 'disabled'}>${top ? 'Máximo' : `<span class="custo"><span>${ic('muda')} ${c.t}</span><span>${ic('moeda')} ${c.m}</span></span>`}</button></div>`; }).join('');
 }
 $('listaBichos').onclick = e => { const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.s && podeBicho(d.s)) { const b = SAVE.bichos[d.s], c = custoBicho(b.n); b.p -= c.p; SAVE.moedas -= c.m; b.n++; SOM.toca('nivel'); }
@@ -157,7 +160,7 @@ $('bMapa').onclick = () => { const n = Math.max(FASES.length, Math.ceil(SAVE.fas
 $('mapaLista').onclick = e => { const f = e.target.closest('[data-f]')?.dataset.f; if (f) { faseSel = +f; mostra('mapa', 0); pinta(); } }; $('bFecha').onclick = () => mostra('mapa', 0);
 // Baú da vitória: um tesouro da fase (o que falta vem primeiro) e pegadas
 function abreBau() {
-  const T = [], F = G.F, e = estrelas(G.perdidos), a = F.tes.find(i => !SAVE.amu[i]) || escolhe(F.tes); SAVE.estrelas[G.fase] = Math.max(SAVE.estrelas[G.fase] || 0, e);
+  const T = [], F = G.F, e = estrelas(vidaMata()), a = F.tes.find(i => !SAVE.amu[i]) || escolhe(F.tes); SAVE.estrelas[G.fase] = Math.max(SAVE.estrelas[G.fase] || 0, e);
   SAVE.amu[a] = (SAVE.amu[a] || 0) + 1; if (SAVE.amu[a] === 1 && SAVE.eq.length < 3) SAVE.eq.push(a); T.push({ h: ic(a), c: 'raro', q: 1, t: `${AMULETO[a].nome} (${AMULETO[a].txt(valorAmu(a, SAVE.amu[a]))})` });
   for (const k in BICHO) if (!SAVE.bichos[k] && G.fase >= BICHO[k].abre) { SAVE.bichos[k] = { n: 1, p: 0 }; T.push({ h: mi(k), c: 'ouro', q: 1, t: 'novo companheiro: ' + BICHO[k].nome }); }
   const meus = Object.keys(SAVE.bichos), q = {}; for (let i = 0; i < 2 + e; i++) { const k = i < 2 && SAVE.comp[0] ? SAVE.comp[0] : escolhe(meus); q[k] = (q[k] || 0) + 1; }

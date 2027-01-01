@@ -14,7 +14,7 @@ const { chromium, devices } = require('playwright'), path = require('path'), ass
   await p.evaluate(() => { G.moedas = 500; }); await p.tap('#bPausa'); await p.tap('#bSair'); await p.tap('nav [data-aba=abaCamp]'); await p.tap('#abaCamp [data-aba=abaForja]'); await p.tap('[data-m=forca]');
   await p.reload(); const s = await p.evaluate(() => [SAVE.meta.forca, SAVE.moedas]); assert.equal(s[0], 1); assert(s[1] >= 470);
   // save da primeira versão continua valendo e ganha os campos novos
-  await p.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ moedas: 900, fase: 3, recInf: 0, meta: { forca: 2 }, amu: { fita: 1 }, eq: ['fita'], mudo: false, viu: true }))); await p.reload();
+  await p.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ moedas: 900, fase: 3, recInf: 0, meta: { forca: 2 }, amu: { fita: 1 }, eq: ['fita'], mudo: false, guia: true }))); await p.reload();
   assert.deepEqual(await p.evaluate(() => [SAVE.fase, SAVE.toras, SAVE.comp[0], G.comp.length]), [3, 0, 'lobo', 1]);
   await p.tap('#bMapa'); await p.tap('[data-f="1"]'); await p.tap('#bJogar');
   // reviver gasta coração; coração da mata devolve; sem corações acaba
@@ -22,7 +22,7 @@ const { chromium, devices } = require('playwright'), path = require('path'), ass
   assert.deepEqual(await mata1(), [4, true]); await p.evaluate(() => { G.p.x = G.cor.x; G.p.y = G.cor.y; G.p.inv = 9; }); await p.waitForFunction(() => G.vidas === 5); await p.evaluate(() => { G.p.x = 0; G.p.y = 95; });
   for (let i = 4; i >= 0; i--) assert.deepEqual(await mata1(), [i, true]); assert.deepEqual(await mata1(), [0, false]); await p.waitForSelector('#fim', { state: 'visible' });
   // vitória: estrelas, baú e novo companheiro; depois constrói
-  await p.tap('#bMenu'); await p.evaluate(() => { comeca({ fase: 3 }); mata(Object.assign(nasceChefe('boitata') || G.chefe)); }); await p.waitForSelector('.bauG', { state: 'visible' });
+  await p.tap('#bMenu'); await p.evaluate(() => { comeca({ fase: 3 }); mata(Object.assign(nasceChefe('comboio') || G.chefe)); }); await p.waitForSelector('.bauG', { state: 'visible' });
   const v = await p.evaluate(() => [SAVE.fase, SAVE.estrelas[3], Object.keys(SAVE.bichos).length, Object.keys(SAVE.amu).length]); assert.deepEqual(v, [4, 3, 3, 2]);
   await p.tap('#bMenu'); await p.evaluate(() => { SAVE.toras = 500; SAVE.moedas = 5000; pinta(); }); await p.tap('nav [data-aba=abaCamp]'); for (let i = 0; i < 3; i++) await p.tap('[data-c=toca]'); assert.equal(await p.evaluate(() => SAVE.camp.toca), 3);
   await p.tap('nav [data-aba=abaBichos]'); await p.tap('[data-e=tatu]'); await p.reload(); assert.deepEqual(await p.evaluate(() => [SAVE.comp, G.comp.length]), [['tatu', 'lobo'], 2]);

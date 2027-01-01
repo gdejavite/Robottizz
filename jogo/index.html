@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Giro da Mata</title>
-<meta name="claude:search" content="A playable survival action game in Portuguese set in a Brazilian forest at night. The player steers Curupira with one thumb while blades orbit around him, cuts trees for wood, feeds a campfire, picks upgrade cards and fights folklore bosses. Illustrated cartoon look with thick ink outlines. Also known as a spinning blades, survivor-like or roguelite arena game.">
+<meta name="claude:search" content="A playable survival action game in Portuguese set in a Brazilian forest at night. The player steers Curupira with one thumb while blades orbit around him, drives out loggers and arsonists, puts out fires, replants stumps, picks upgrade cards and stops giant logging machines. Illustrated cartoon look with thick ink outlines. Also known as a spinning blades, survivor-like or roguelite arena game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -15,10 +15,11 @@
   <div class="topo">
     <button id="bPausa" class="redondo" aria-label="Pausar">II</button>
     <div class="onda"><i id="ondaBar"></i><b id="ondaTxt"></b></div>
-    <div class="bolso"><span id="hMadeira"></span><span id="hMoeda"></span></div>
+    <div class="bolso"><span id="hSemente"></span><span id="hMoeda"></span></div>
   </div>
   <div class="xp"><i id="xpBar"></i><b id="xpTxt"></b></div>
   <div id="vidas" aria-label="Corações"></div>
+  <div id="mataV"><i id="mataBar"></i><b id="mataTxt"></b></div>
   <div id="canto"><canvas id="mini" width="176" height="176" aria-label="Minimapa"></canvas><b id="perigo"></b><b id="chaves"></b></div>
   <div id="chefe" class="chefe" hidden><b id="chefeNome"></b><div><i id="chefeBar"></i></div></div>
   <div id="aviso" role="status"></div>
@@ -41,7 +42,7 @@
   </section>
   <section id="abaForja" class="aba painel" hidden><div class="sub" data-g="base"></div><h2>Melhorias</h2><p>Valem para sempre, em todas as partidas.</p><div id="listaMeta"></div></section>
   <section id="abaBichos" class="aba painel" hidden><h2>Companheiros</h2><p id="txtBichos"></p><div id="listaBichos"></div></section>
-  <section id="abaCamp" class="aba" hidden><div class="painel"><div class="sub" data-g="base"></div><h2>Acampamento</h2><p>Cada partida rende toras. O que você constrói aqui aparece e funciona na mata.</p><div id="listaCamp"></div></div></section>
+  <section id="abaCamp" class="aba" hidden><div class="painel"><div class="sub" data-g="base"></div><h2>Acampamento</h2><p id="txtCamp"></p><div id="listaCamp"></div></div></section>
   <section id="abaAmu" class="aba painel" hidden><div class="sub" data-g="col"></div><h2>Amuletos</h2><p>Cada chefe derrotado dá um. Equipe até 3; repetidos sobem de nível.</p><div id="listaAmu"></div></section>
   <section id="abaArmas" class="aba painel" hidden><div class="sub" data-g="col"></div><h2>Armas</h2><p>Saem de cavernas e baús. Repetida sobe de nível: +8% de dano.</p><div id="listaArmas"></div></section>
   <section id="abaAlbum" class="aba painel" hidden><div class="sub" data-g="col"></div><h2>Álbum da Mata</h2><p>Complete uma página e ganhe um bônus para sempre.</p><div id="listaAlbum"></div></section>

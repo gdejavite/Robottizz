@@ -6,34 +6,46 @@ const CFG = {
   vidas: 5, vidasMax: 6, renasceCom: .6, maxInimigos: 75,
   heroi: { vida: 100, vel: 190, raio: 80, giro: 3.1, ima: 75, slots: 6 },
   laminaDano: 10, laminaFator: 1.9, tierMax: 7,
-  fogueira: [12, 30, 60, 100], oca: [20, 32, 46, 62, 80, 100],
+  mae: [12, 30, 60, 100], // sementes para a Árvore-mãe crescer
+  mata: fase => 120 + 12 * Math.min(fase - 1, 6), // tocos sem replantar que derrubam a mata (vida da mata = 0)
+  corte: fase => .24 + .014 * Math.min(fase, 10), soltos: fase => 5 + Math.min(fase, 10) * .3, // ritmo do corte e cortadores fora das frentes
+  arvoreVida: 100, fogo: { dano: 11, pula: 1.7, chance: .15, max: 10 },
+  oca: [20, 32, 46, 62, 80, 100],
   furiaDur: 5,
   xp: n => 6 + n * 5,
   // começo leve, fim apertado: a fase pesa mais nas últimas ondas
-  escalaVida: (onda, ciclo) => (1 + .3 * (onda - 1) + .2 * (onda - 1) ** 2) * Math.pow(1.66, ciclo * Math.min(1, .2 + .16 * onda)),
+  escalaVida: (onda, ciclo) => (1 + .3 * (onda - 1) + .2 * (onda - 1) ** 2) * Math.pow(1.5, ciclo * Math.min(1, .2 + .16 * onda)),
   escalaDano: (onda, ciclo) => (1.3 + .24 * (onda - 1)) * Math.pow(1.17, ciclo),
   laminasIniciais: fase => 2 + Math.min(3, Math.floor((fase - 1) / 2)),
   porOnda: (onda, ciclo) => 15 + 8 * onda + Math.min(30, 4 * ciclo),
 };
 
 const ELEM = {
-  aco:  { nome: 'Facão',       cor: '#dfe9ee', som: '#8fa6b2', txt: 'Golpe puro: 30% mais dano' },
-  fogo: { nome: 'Lâmina de brasa', cor: '#ff8a2b', som: '#d23c17', txt: 'Queima o alvo por 3 s' },
+  aco:  { nome: 'Folha afiada', cor: '#d6f7a0', som: '#6fae3f', txt: 'Golpe puro: 30% mais dano' },
+  fogo: { nome: 'Chama do Boitatá', cor: '#ff8a2b', som: '#d23c17', txt: 'Queima o alvo por 3 s' },
   gelo: { nome: 'Lâmina de orvalho', cor: '#9fe9ff', som: '#3a9fd0', txt: 'Deixa o alvo lento. Com fogo, explode em vapor' },
   raio: { nome: 'Lâmina de raio', cor: '#ffe95c', som: '#d9a400', txt: 'Salta entre inimigos. Alcança o dobro em alvos lentos' },
 };
 
+// corta = dano por segundo nas árvores; passa = derruba o que estiver no caminho; gente foge, máquina quebra
 const INIMIGO = {
-  seco:   { vida: 22,  vel: 60,  dano: 8,  raio: 17, xp: 1, min: 1 },
-  papao:  { vida: 13,  vel: 112, dano: 6,  raio: 14, xp: 1, min: 2 },
-  fatuo:  { vida: 26,  vel: 58,  dano: 9,  raio: 15, xp: 2, min: 3, atira: 1 },
-  porco:  { vida: 62,  vel: 66,  dano: 14, raio: 22, xp: 3, min: 3, investe: 1 },
-  jacare: { vida: 150, vel: 44,  dano: 18, raio: 27, xp: 6, min: 4 },
+  lenhador:    { vida: 22,  vel: 62,  dano: 8,  raio: 17, xp: 1, min: 1, corta: 15 },
+  cacador:     { vida: 20,  vel: 72,  dano: 7,  raio: 16, xp: 1, min: 1 },
+  motosserra:  { vida: 15,  vel: 104, dano: 6,  raio: 15, xp: 1, min: 2, corta: 30 },
+  incendiario: { vida: 26,  vel: 60,  dano: 9,  raio: 16, xp: 2, min: 3, atira: 1 },
+  picape:      { vida: 62,  vel: 66,  dano: 14, raio: 24, xp: 3, min: 3, investe: 1, maquina: 1 },
+  trator:      { vida: 150, vel: 44,  dano: 18, raio: 28, xp: 6, min: 4, passa: 1, maquina: 1 },
 };
 const CHEFE = {
-  mapinguari: { nome: 'Mapinguari', vida: 8200, vel: 58, dano: 22, raio: 50 },
-  mula:       { nome: 'Mula sem cabeça', vida: 7200, vel: 72, dano: 22, raio: 42 },
-  boitata:    { nome: 'Boitatá', vida: 8400, vel: 125, dano: 18, raio: 34 },
+  escavadeira: { nome: 'Escavadeira gigante', vida: 8200, vel: 58, dano: 22, raio: 50, maquina: 1 },
+  jamanta:     { nome: 'Jamanta de toras', vida: 7200, vel: 72, dano: 22, raio: 44, maquina: 1 },
+  comboio:     { nome: 'Comboio madeireiro', vida: 8400, vel: 125, dano: 18, raio: 34, maquina: 1 },
+};
+// Guardiões: aparecem uma vez, quando a mata está quase caindo. ia = companheiro que eles imitam
+const GUARDIAO = {
+  mapinguari: { nome: 'Mapinguari', ia: 'onca' },
+  mula:       { nome: 'Mula sem cabeça', ia: 'tatu' },
+  boitata:    { nome: 'Boitatá', ia: 'arara' },
 };
 const BIOMA = [
  { chao: '#4b4630', chao2: '#575036', copa: ['#1f6b4a', '#175a45', '#2b7d4c'], noite: '#06201f' },
@@ -43,38 +55,39 @@ const BIOMA = [
 ];
 
 // Fases: cada uma tem uma regra própria e dois tesouros. Depois da última, o ciclo recomeça mais forte.
-// Regras: tipo = inimigo frequente, qtd/vel/madeira/ipes/elite = multiplicadores, seq = chefes em sequência
+// Regras: tipo = inimigo frequente, qtd/vel/seca/ipes/elite = multiplicadores, seq = chefes em sequência
 const FASES = [
-  { nome: 'Mata fechada',       b: 0, chefe: 'mapinguari', txt: 'Aprenda a cortar, acender e girar',      tes: ['figa', 'cuia'] },
-  { nome: 'Serra dos ipês',     b: 1, chefe: 'mula',       txt: 'Manada: queixadas por todo lado',        tes: ['pena', 'moeda'], tipo: 'porco' },
-  { nome: 'Brejo aceso',        b: 2, chefe: 'boitata',    txt: 'Fogos-fátuos atiram: rebata com as lâminas', tes: ['apito', 'boi'], tipo: 'fatuo' },
-  { nome: 'Noite do enxame',    b: 0, chefe: 'mapinguari', txt: 'O dobro de bichos-papões',               tes: ['dente', 'fita'], tipo: 'papao', qtd: 1.5 },
-  { nome: 'Serra seca',         b: 1, chefe: 'mula',       txt: 'Metade da madeira, o triplo de ipês',    tes: ['cesto', 'moeda'], madeira: .5, ipes: 3 },
-  { nome: 'Lagoa dos jacarés',  b: 2, chefe: 'boitata',    txt: 'Jacarés lentos e duros na queda',        tes: ['boi', 'figa'], tipo: 'jacare', qtd: .7 },
-  { nome: 'Mata sem lua',       b: 0, chefe: 'mapinguari', txt: 'Você enxerga pouco. Siga o fogo',        tes: ['dente', 'pena'], escuro: 1 },
-  { nome: 'Serra em chamas',    b: 1, chefe: 'mula',       txt: 'Brasas caem do céu: saia do círculo',    tes: ['cuia', 'apito'], brasas: 1 },
-  { nome: 'Brejo dos gigantes', b: 2, chefe: 'boitata',    txt: 'Inimigos gigantes que largam lâminas',   tes: ['figa', 'fita'], elite: 4, qtd: .8 },
-  { nome: 'Mata com pressa',    b: 0, chefe: 'mapinguari', txt: 'Todo mundo corre mais, menos você',      tes: ['pena', 'boi'], vel: 1.25 },
-  { nome: 'Serra da caçada',    b: 1, chefe: 'mula',       txt: 'Manada e brasas ao mesmo tempo',         tes: ['cesto', 'dente'], tipo: 'porco', brasas: 1 },
-  { nome: 'Coração da mata',    b: 2, chefe: 'mapinguari', txt: 'Os três chefes, um atrás do outro',      tes: ['fita', 'figa'], seq: ['mula', 'boitata'] },
+  { nome: 'Mata fechada',       b: 0, chefe: 'escavadeira', txt: 'Expulse os lenhadores e replante',      tes: ['figa', 'cuia'] },
+  { nome: 'Serra dos ipês',     b: 1, chefe: 'jamanta',       txt: 'Picapes atropelam as árvores',        tes: ['pena', 'moeda'], tipo: 'picape' },
+  { nome: 'Brejo aceso',        b: 2, chefe: 'comboio',    txt: 'Incendiários: apague o fogo com o giro', tes: ['apito', 'boi'], tipo: 'incendiario' },
+  { nome: 'Noite das motosserras', b: 0, chefe: 'escavadeira', txt: 'Elas são rápidas, e são muitas',              tes: ['dente', 'fita'], tipo: 'motosserra', qtd: 1.5 },
+  { nome: 'Serra seca',         b: 1, chefe: 'jamanta',       txt: 'O fogo corre mais. Há o triplo de ipês',    tes: ['cesto', 'moeda'], seca: 2, ipes: 3 },
+  { nome: 'Estrada dos tratores', b: 2, chefe: 'comboio',    txt: 'Tratores passam por cima de tudo',        tes: ['boi', 'figa'], tipo: 'trator', qtd: .7 },
+  { nome: 'Mata sem lua',       b: 0, chefe: 'escavadeira', txt: 'Você enxerga pouco. Siga o mapa',        tes: ['dente', 'pena'], escuro: 1 },
+  { nome: 'Serra em chamas',    b: 1, chefe: 'jamanta',       txt: 'Brasas caem do céu e acendem a mata',    tes: ['cuia', 'apito'], brasas: 1 },
+  { nome: 'Brejo dos gigantes', b: 2, chefe: 'comboio',    txt: 'Invasores gigantes que largam lâminas',   tes: ['figa', 'fita'], elite: 4, qtd: .8 },
+  { nome: 'Mata com pressa',    b: 0, chefe: 'escavadeira', txt: 'Todo mundo corre mais, menos você',      tes: ['pena', 'boi'], vel: 1.25 },
+  { nome: 'Serra da caçada',    b: 1, chefe: 'jamanta',       txt: 'Picapes e brasas ao mesmo tempo',         tes: ['cesto', 'dente'], tipo: 'picape', brasas: 1 },
+  { nome: 'Coração da mata',    b: 2, chefe: 'escavadeira', txt: 'Os três chefes, um atrás do outro',      tes: ['fita', 'figa'], seq: ['jamanta', 'comboio'] },
 ];
 const fase = n => FASES[(n - 1) % FASES.length];
 const nomeFase = n => fase(n).nome + (n > FASES.length ? ' ' + (Math.floor((n - 1) / FASES.length) + 1) : '');
-const estrelas = perdidos => perdidos <= 1 ? 3 : perdidos <= 3 ? 2 : 1;
+// estrelas pela vida da mata no fim (0 a 1)
+const estrelas = m => m >= .7 ? 3 : m >= .4 ? 2 : 1;
 
 // Companheiros. Sobem de nível com pegadas (baús) e moedas.
 const BICHO = {
   lobo:  { nome: 'Lobo-guará', txt: 'Morde sem parar e atrasa a presa', dano: 13, abre: 1 },
   arara: { nome: 'Arara',      txt: 'Atira penas em dois inimigos',     dano: 12, abre: 2 },
-  tatu:  { nome: 'Tatu-bola',  txt: 'Rola, derruba mato e empurra todos', dano: 26, abre: 3 },
+  tatu:  { nome: 'Tatu-bola',  txt: 'Rola, empurra e planta por onde passa', dano: 26, abre: 3 },
   onca:  { nome: 'Onça-pintada', txt: 'Salta no mais forte e fere em volta', dano: 52, abre: 5 },
 };
 const danoBicho = n => 1 + .25 * (n - 1);
 const custoBicho = n => ({ p: 2 + n * 2, m: Math.round(40 * Math.pow(1.4, n - 1)) });
 
-// Acampamento permanente, pago com toras e moedas. Aparece no menu e dentro da partida.
+// Acampamento permanente, pago com mudas (SAVE.toras) e moedas. A chave fogueira é a Árvore-mãe: nome antigo, mantido pelos saves. Aparece no menu e dentro da partida.
 const CAMP = {
-  fogueira: { nome: 'Fogueira', max: 5, txt: n => `Cura +${n} por segundo` + (n >= 2 ? ' e já começa acesa' : '') },
+  fogueira: { nome: 'Árvore-mãe', max: 5, txt: n => `Cura +${n} por segundo` + (n >= 2 ? ' e já começa crescida' : '') },
   toca:     { nome: 'Toca dos bichos', max: 5, txt: n => `Companheiro +${n * 15}% de dano` + (n >= 3 ? ' e leve dois juntos' : '') },
   torre:    { nome: 'Torre de vigia', max: 5, txt: n => `Flechas de ${12 * n} de dano perto da base` },
   cerca:    { nome: 'Cerca de espinhos', max: 5, txt: n => `Fura e segura quem entra: ${8 * n} de dano` },
@@ -95,6 +108,7 @@ const CARTA = {
   crit:   { nome: 'Olho de onça',   txt: '+10% de chance de crítico',  ic: 'dente', max: 4, f: p => p.crit += .1 },
   lume:   { nome: 'Vaga-lume',      txt: 'Um vaga-lume atira por você', ic: 'lume', max: 4, rara: 1, f: p => p.lume++ },
   laco:   { nome: 'Laço de amizade', txt: 'Companheiro causa +40% de dano', ic: 'pata', max: 4, f: p => p.laco *= 1.4 },
+  verde:  { nome: 'Mão verde',      txt: 'Cada árvore plantada cura 3 e dá Fúria', ic: 'muda', max: 3, f: p => p.verde++ },
   slot:   { nome: 'Cinto de cipó',  txt: 'Carregue mais uma lâmina',   ic: 'cesto', max: 2, rara: 1, f: p => p.slots++ },
   rebate: { nome: 'Rebatida',       txt: 'Tiros rebatidos causam o triplo', ic: 'figa', max: 1, f: p => p.rebate = 3 },
 };
@@ -104,7 +118,7 @@ const META = {
   forca:    { nome: 'Força',    txt: n => `+${n * 6}% de dano`, ic: 'punho' },
   vida:     { nome: 'Vida',     txt: n => `+${n * 8} de vida`, ic: 'vida' },
   giro:     { nome: 'Giro',     txt: n => `+${n * 3}% de giro`, ic: 'giro' },
-  colheita: { nome: 'Colheita', txt: n => `+${n * 8}% de madeira e moedas`, ic: 'cesto' },
+  colheita: { nome: 'Colheita', txt: n => `+${n * 8}% de sementes e moedas`, ic: 'cesto' },
 };
 const custoMeta = n => Math.round(30 * Math.pow(1.32, n));
 
@@ -117,20 +131,20 @@ const AMULETO = {
   fita:   { nome: 'Fita dos pedidos', base: 15, txt: v => `Renasce com +${v}% de vida`, teto: 40 },
   cuia:   { nome: 'Cuia de açaí',     base: 20, txt: v => `+${v} de vida máxima` },
   apito:  { nome: 'Apito de bambu',   base: 30, txt: v => `Fúria enche ${v}% mais rápido` },
-  cesto:  { nome: 'Cesto de palha',   base: 40, txt: v => `+${v}% de madeira` },
+  cesto:  { nome: 'Cesto de palha',   base: 40, txt: v => `+${v}% de sementes` },
   moeda:  { nome: 'Moeda do boto',    base: 25, txt: v => `+${v}% de moedas` },
 };
 const valorAmu = (id, n) => n ? Math.min(AMULETO[id].teto || 1e9, Math.round(AMULETO[id].base * (1 + .4 * (n - 1)))) : 0;
 
 // Armas: definem as lâminas iniciais; as lendárias mudam o jeito de jogar. Repetida sobe de nível (+8% de dano).
 const ARMA = {
-  facao:  { nome: 'Facão velho',       r: 'comum', el: 'aco',  txt: 'Simples e confiável' },
-  foice:  { nome: 'Foice de roça',     r: 'comum', el: 'aco',  txt: 'Gira 12% mais longe', raio: 1.12 },
-  tocha:  { nome: 'Tocha do mato',     r: 'rara',  el: 'fogo', txt: 'Começa com lâminas de brasa' },
+  facao:  { nome: 'Folha afiada',      r: 'comum', el: 'aco',  txt: 'Simples e confiável' },
+  foice:  { nome: 'Meia-lua de pedra', r: 'comum', el: 'aco',  txt: 'Gira 12% mais longe', raio: 1.12 },
+  tocha:  { nome: 'Chama do Boitatá',  r: 'rara',  el: 'fogo', txt: 'Começa com lâminas de fogo' },
   cabaca: { nome: 'Cabaça de orvalho', r: 'rara',  el: 'gelo', txt: 'Começa com lâminas de orvalho' },
   farpa:  { nome: 'Farpa de raio',     r: 'rara',  el: 'raio', txt: 'Começa com lâminas de raio' },
   bume:   { nome: 'Bumerangue do Curupira', r: 'lendaria', el: 'aco', txt: 'As lâminas vão longe e voltam' },
-  machado:{ nome: 'Machado de trovão', r: 'lendaria', el: 'raio', txt: 'Cada árvore derrubada chama raios' },
+  machado:{ nome: 'Galho de trovão', r: 'lendaria', el: 'raio', txt: 'Cada árvore plantada chama raios' },
   espelho:{ nome: 'Espelho da Iara',   r: 'lendaria', el: 'gelo', txt: 'As lâminas disparam estilhaços' },
 };
 const COR_R = { comum: '', rara: 'raro', lendaria: 'ouro' }, NOME_R = { comum: 'Comum', rara: 'Rara', lendaria: 'Lendária' };
@@ -145,7 +159,7 @@ const LOCAL = {
 };
 // Cartas que só o altar oferece
 const CARTA_ALTAR = {
-  sangue: { nome: 'Sangue da terra', txt: 'Cada inimigo derrotado cura 1,5',   ic: 'vida', f: p => p.sangue = 1.5 },
+  sangue: { nome: 'Sangue da terra', txt: 'Cada invasor expulso cura 1,5',   ic: 'vida', f: p => p.sangue = 1.5 },
   arsenal:{ nome: 'Arsenal perdido', txt: '+2 espaços e duas lâminas nível 3', ic: 'machado', f: p => { p.slots += 2; for (let i = 0; i < 2; i++) ganhaLamina(escolhe(Object.keys(ELEM)), 3); } },
   eterna: { nome: 'Fúria ancestral', txt: 'A Fúria dura 4 s a mais',           ic: 'giro', f: p => p.furiaMais = 4 },
   pedra:  { nome: 'Pele de pedra',   txt: '-30% de dano recebido',             ic: 'boi',  f: p => p.pele = .7 },
@@ -163,22 +177,22 @@ const VENDA = [
 const PACTO = {
   fragil:  { nome: 'Por um fio',     txt: 'Só 2 corações',                      da: 'o dobro de moedas', moedas: 1 },
   noite:   { nome: 'Breu',           txt: 'A névoa fecha e você vê pouco',      da: '+50% de moedas', moedas: .5 },
-  fome:    { nome: 'Jejum',          txt: 'Frutas e fogueira não curam',        da: 'o dobro de toras' },
-  pressa:  { nome: 'Mata com fome',  txt: 'Inimigos 25% mais rápidos',          da: '1 Baú da Mata se vencer' },
+  fome:    { nome: 'Jejum',          txt: 'Nada na mata cura você',             da: 'o dobro de mudas' },
+  pressa:  { nome: 'Mata com fome',  txt: 'Invasores 25% mais rápidos',         da: '1 Baú da Mata se vencer' },
   chefao:  { nome: 'Chefe ancestral', txt: 'Chefe com 60% mais vida',           da: '+4 pegadas se vencer' },
 };
 const MISSAO = {
   semfuria: { txt: 'Não use a Fúria',                 ok: () => !G.usouFuria },
   segredos: { txt: 'Ache 3 segredos',                 ok: () => G.nSeg >= 3 },
   firme:    { txt: 'Perca no máximo 1 coração',       ok: () => G.perdidos <= 1 },
-  lenha:    { txt: 'Derrube 200 árvores',             ok: () => G.arvores >= 200 },
+  planta:   { txt: 'Replante 25 árvores',             ok: () => G.plantadas >= 25 },
   compra:   { txt: 'Compre algo do mascate',          ok: () => G.comprou },
   cava:     { txt: 'Vença uma caverna',               ok: () => G.nCav >= 1 },
-  gigante:  { txt: 'Derrote 4 gigantes',              ok: () => G.nGig >= 4 },
+  gigante:  { txt: 'Expulse 4 gigantes',              ok: () => G.nGig >= 4 },
   rebate:   { txt: 'Rebata 15 tiros com as lâminas',  ok: () => G.nReb >= 15 },
   pacto:    { txt: 'Vença com um pacto ativo',        ok: () => G.pactos.length > 0 },
 };
-const MIS_FASE = [['segredos', 'compra', 'firme'], ['lenha', 'cava', 'firme'], ['rebate', 'segredos', 'pacto'], ['gigante', 'semfuria', 'compra'], ['cava', 'segredos', 'firme'], ['lenha', 'pacto', 'semfuria'], ['segredos', 'compra', 'cava'], ['gigante', 'firme', 'pacto'], ['gigante', 'rebate', 'cava'], ['semfuria', 'lenha', 'firme'], ['segredos', 'gigante', 'pacto'], ['cava', 'rebate', 'firme']];
+const MIS_FASE = [['segredos', 'compra', 'firme'], ['planta', 'cava', 'firme'], ['rebate', 'segredos', 'pacto'], ['gigante', 'semfuria', 'compra'], ['cava', 'segredos', 'firme'], ['planta', 'pacto', 'semfuria'], ['segredos', 'compra', 'cava'], ['gigante', 'firme', 'pacto'], ['gigante', 'rebate', 'cava'], ['semfuria', 'planta', 'firme'], ['segredos', 'gigante', 'pacto'], ['cava', 'rebate', 'firme']];
 const missoes = n => MIS_FASE[(n - 1) % MIS_FASE.length];
 const premioMissao = n => 40 + 15 * n;
 
@@ -197,13 +211,13 @@ const DECOR = {
 };
 // Baús da loja. Só moedas do jogo; as chances aparecem na tela.
 const BAU = {
-  mata:  { nome: 'Baú da Mata',   p: 120, txt: '3 itens: pegadas, toras ou arma. Cada item tem 20% de ser arma: 15% comum, 4% rara, 1% lendária' },
+  mata:  { nome: 'Baú da Mata',   p: 120, txt: '3 itens: pegadas, mudas ou arma. Cada item tem 20% de ser arma: 15% comum, 4% rara, 1% lendária' },
   lenda: { nome: 'Baú ancestral', p: 600, txt: '6 pegadas e uma arma garantida: 80% rara, 20% lendária' },
 };
 // Álbum: cada página completa dá um bônus permanente
-const NOME_INI = { seco: 'Corpo-seco', papao: 'Bicho-papão', fatuo: 'Fogo-fátuo', porco: 'Queixada', jacare: 'Filhote da Cuca', mapinguari: 'Mapinguari', mula: 'Mula sem cabeça', boitata: 'Boitatá' };
+const NOME_INI = { lenhador: 'Lenhador', cacador: 'Caçador', motosserra: 'Motosserra', incendiario: 'Incendiário', picape: 'Picape', trator: 'Trator', escavadeira: 'Escavadeira gigante', jamanta: 'Jamanta de toras', comboio: 'Comboio madeireiro' };
 const PAGINA = {
-  criaturas: { nome: 'Criaturas', bonus: '+6% de dano',              ids: Object.keys(NOME_INI), tem: k => SAVE.visto[k] },
+  criaturas: { nome: 'Invasores', bonus: '+6% de dano',              ids: Object.keys(NOME_INI), tem: k => SAVE.visto[k] },
   lugares:   { nome: 'Lugares',   bonus: '+15% de moedas',           ids: Object.keys(LOCAL),    tem: k => SAVE.visto[k] },
   tesouros:  { nome: 'Amuletos',  bonus: '+20 de vida',              ids: Object.keys(AMULETO),  tem: k => SAVE.amu[k] },
   armas:     { nome: 'Armas',     bonus: '+8% de velocidade do giro', ids: Object.keys(ARMA),    tem: k => SAVE.armas[k] },
@@ -213,7 +227,10 @@ const completa = k => PAGINA[k].ids.every(PAGINA[k].tem);
 
 // Progresso salvo no aparelho
 const SAVE_KEY = 'giro-da-mata-v1';
-const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, viu: false, estrelas: {}, toras: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'], armas: { facao: 1 }, arma: 'facao', skins: ['padrao'], skin: 'padrao', decor: [], pactos: [], mis: {}, visto: {}, baus: 1 },
+const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, guia: false, estrelas: {}, toras: 0, plantadas: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'], armas: { facao: 1 }, arma: 'facao', skins: ['padrao'], skin: 'padrao', decor: [], pactos: [], mis: {}, visto: {}, baus: 1 },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
+// saves de antes da virada "proteger a mata": troca os nomes antigos e mantém o progresso
+for (const [a, n] of Object.entries({ seco: 'lenhador', papao: 'motosserra', fatuo: 'incendiario', porco: 'picape', jacare: 'trator', mapinguari: 'escavadeira', mula: 'jamanta', boitata: 'comboio' })) if (SAVE.visto[a]) { SAVE.visto[n] = (SAVE.visto[n] || 0) + SAVE.visto[a]; delete SAVE.visto[a]; }
+for (const f in SAVE.mis) SAVE.mis[f] = SAVE.mis[f].map(k => k === 'lenha' ? 'planta' : k);
 const salvar = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch {} };
 const amu = id => SAVE.eq.includes(id) ? valorAmu(id, SAVE.amu[id] || 0) : 0;

@@ -22,7 +22,7 @@ function poeLocais() {
   const L = ['bau', 'caverna', ...['bau', 'preso', 'altar'].sort(() => Math.random() - .5).slice(0, 2)].sort(() => Math.random() - .5), a = rnd(6.283);
   L.forEach((k, i) => poeLocal(k, a + i * 6.283 / L.length + rnd(-.3, .3), rnd(9.5, 15)));
 }
-const multidao = (n, x, y, l, r = 150) => { const T = Object.keys(INIMIGO).filter(k => INIMIGO[k].min <= ondaLocal() + 1 && k !== 'jacare'); for (let i = 0; i < n; i++) { const a = i * 6.283 / n; spawn(escolhe(T), x + Math.cos(a) * r, y + Math.sin(a) * r); G.ini[G.ini.length - 1].de = l; } };
+const multidao = (n, x, y, l, r = 150) => { const T = Object.keys(INIMIGO).filter(k => INIMIGO[k].min <= ondaLocal() + 1 && k !== 'trator'); for (let i = 0; i < n; i++) { const a = i * 6.283 / n; spawn(escolhe(T), x + Math.cos(a) * r, y + Math.sin(a) * r); G.ini[G.ini.length - 1].de = l; } };
 function locaisPasso(dt, vivo) {
   const p = G.p; if (G.estado !== 'joga') return;
   if (ondaLocal() === 3 && G.tOnda > 1 && G.mascOnda !== G.onda) { G.mascOnda = G.onda; G.locais = G.locais.filter(l => l.k !== 'mascate'); const l = poeLocal('mascate', rnd(6.283), rnd(6.5, 9)); l.ate = 55; l.comprados = []; ultCel = -1; EV.push({ k: 'mascateChegou' }); }
@@ -35,7 +35,7 @@ function locaisPasso(dt, vivo) {
     const d = dist(l, p), L = LOCAL[l.k]; if (d > 62) { l.v = 0; l.saiu = true; continue; } if (!vivo || l.modo !== 'espera' || (l.k === 'mascate' && l.saiu === false)) continue;
     const pode = l.k === 'altar' ? G.vidas > 0 : l.k === 'caverna' ? G.chaves > 0 && !G.chefe : true; if (!pode) continue;
     l.v += dt / L.t; if (l.v < 1) continue; l.v = 0;
-    if (l.k === 'bau') { l.modo = 'luta'; spawn(escolhe(['jacare', 'porco', 'seco']), l.x, l.y - 130, true); G.ini[G.ini.length - 1].de = l; G.tremor = 10; SOM.toca('estrondo'); EV.push({ k: 'msg', t: 'O guardião acordou' }); }
+    if (l.k === 'bau') { l.modo = 'luta'; spawn(escolhe(['trator', 'picape', 'lenhador']), l.x, l.y - 130, true); G.ini[G.ini.length - 1].de = l; G.tremor = 10; SOM.toca('estrondo'); EV.push({ k: 'msg', t: 'O guardião acordou' }); }
     if (l.k === 'preso') { l.modo = 'luta'; multidao(5 + Math.min(5, G.fase) + ondaLocal(), l.x, l.y, l); SOM.toca('estrondo'); EV.push({ k: 'msg', t: 'Emboscada!' }); }
     if (l.k === 'altar') { l.modo = 'feito'; G.vidas--; G.altar = true; G.filaCartas++; SOM.toca('furia'); aneis(l.x, l.y, '#d86bff', 200); }
     if (l.k === 'caverna') { G.chaves--; l.modo = 'feito'; entraCaverna(l); return; }
@@ -46,8 +46,8 @@ function locaisPasso(dt, vivo) {
 
 // ---------- caverna: 40 s de luta fechada por uma arma ----------
 function entraCaverna(l) {
-  const k = ['arv', 'ini', 'tiros', 'itens', 'zonas', 'tocos', 'bioma'], f = { l }; for (const q of k) f[q] = G[q];
-  Object.assign(G, { cav: { t: 40, a: 2, fora: f, k }, ini: [], tiros: [], itens: [], zonas: [], tocos: [], bioma: 3, arv: new Array(N * N).fill(BORDA) });
+  const k = ['arv', 'ini', 'tiros', 'itens', 'zonas', 'tocos', 'fogo', 'bioma'], f = { l }; for (const q of k) f[q] = G[q];
+  Object.assign(G, { cav: { t: 40, a: 2, fora: f, k }, ini: [], tiros: [], itens: [], zonas: [], tocos: [], fogo: [], bioma: 3, arv: new Array(N * N).fill(BORDA) });
   for (let j = MEIO - 6; j < MEIO + 6; j++) for (let i = MEIO - 6; i < MEIO + 6; i++) if (Math.hypot(i - MEIO + .5, j - MEIO + .5) < 5.6) G.arv[j * N + i] = undefined;
   G.p.x = G.p.y = 0; for (const b of G.comp) { b.x = 40; b.y = 20; b.modo = 'segue'; b.z = 0; } SOM.toca('estrondo'); EV.push({ k: 'caverna' });
 }

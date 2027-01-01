@@ -29,15 +29,19 @@ const VIEWS = [
   { id: "ajustes", label: "Ajustes", short: "Ajustes", icon: SlidersHorizontal },
 ];
 
+/** Abas iniciais de Metas. Depois disso valem as de "state.areas", que a pessoa edita. */
 const AREAS = [
-  { id: "corpo", label: "Corpo", icon: HeartPulse, color: "#2f9e6b" },
-  { id: "dinheiro", label: "Dinheiro", icon: Wallet, color: "#b5780a" },
-  { id: "robotizz", label: "Robotizz", icon: Bot, color: "#3a80c1" },
-  { id: "dejavite", label: "Dejavite", icon: HardHat, color: "#d9532c" },
-  { id: "disciplina", label: "Disciplina", icon: Crosshair, color: "#8467b8" },
-  { id: "aprender", label: "Aprender", icon: GraduationCap, color: "#c2557e" },
+  { id: "corpo", name: "Corpo", icon: "HeartPulse", color: "#2f9e6b" },
+  { id: "dinheiro", name: "Dinheiro", icon: "Wallet", color: "#b5780a" },
+  { id: "robotizz", name: "Robotizz", icon: "Bot", color: "#3a80c1" },
+  { id: "dejavite", name: "Dejavite", icon: "HardHat", color: "#d9532c" },
+  { id: "disciplina", name: "Disciplina", icon: "Crosshair", color: "#8467b8" },
+  { id: "aprender", name: "Aprender", icon: "GraduationCap", color: "#c2557e" },
 ];
-const areaOf = (id) => AREAS.find((a) => a.id === id) ?? AREAS[0];
+const showArea = (a) => ({ ...a, label: a.name, icon: iconOf(a.icon) });
+const areasOf = (state) => state.areas.map(showArea);
+const areaOf = (state, id) => showArea([...state.areas, ...AREAS].find((a) => a.id === id) ?? state.areas[0]);
+const areaIdOr = (state, id) => (state.areas.some((a) => a.id === id) ? id : state.areas[0].id);
 
 const HABITS = [
   { id: "sleep", label: "Sono", area: "corpo", icon: Moon, color: "#5457c4", done: (d, t) => sleepHours(d) >= t.sleep },
@@ -62,7 +66,7 @@ const ICONS = {
   Dumbbell: ["Treino", Dumbbell], Bike: ["Bicicleta", Bike], Brain: ["Mente", Brain], Smile: ["Humor", Smile],
   GraduationCap: ["Estudo", GraduationCap], BookOpen: ["Livro", BookOpen], Music: ["Música", Music], Gamepad2: ["Jogos", Gamepad2],
   Baby: ["Filhos", Baby], Dog: ["Pet", Dog], Gift: ["Presente", Gift], Leaf: ["Folha", Leaf], Droplet: ["Gota", Droplet],
-  Moon: ["Lua", Moon], Sun: ["Sol", Sun], Star: ["Estrela", Star], Flame: ["Fogo", Flame], Target: ["Alvo", Target],
+  Moon: ["Lua", Moon], Sun: ["Sol", Sun], Star: ["Estrela", Star], Crosshair: ["Mira", Crosshair], Flame: ["Fogo", Flame], Target: ["Alvo", Target],
   Timer: ["Cronômetro", Timer], Plus: ["Mais", Plus],
 };
 const iconOf = (name) => (Object.hasOwn(ICONS, name) ? ICONS[name][1] : Wallet);
@@ -134,9 +138,13 @@ const AUTO_SOURCES = {
   quotes: { label: "Orçamentos enviados (Dejavite)", read: (s, ok) => sum(days(s, ok).map((d) => d.kpis.quotes)) },
   save: { label: "Dinheiro guardado", read: (s, ok) => sum(s.money.filter((m) => m.type === "save" && ok(m.date)).map((m) => m.amount)) },
 };
-/** As fixas mais o faturamento de cada fonte cadastrada ("income:<id>"). */
+/** As fixas, o faturamento de cada fonte ("income:<id>") e os dias cumpridos de cada hábito ("habit:<id>"). */
 const autoSources = (state) => ({
   ...AUTO_SOURCES,
+  ...Object.fromEntries(activeHabits(state).filter((h) => h.id !== "workout").map((h) => [`habit:${h.id}`, {
+    label: `Dias cumpridos: ${h.label}`,
+    read: (s, ok) => days(s, ok).filter((d) => h.done(d, s.targets)).length,
+  }])),
   ...Object.fromEntries(state.sources.map((src) => [`income:${src.id}`, {
     label: `Faturamento ${src.name}`,
     read: (s, ok) => sum(s.money.filter((m) => m.type === "in" && m.origin === src.id && ok(m.date)).map((m) => m.amount)),
@@ -226,6 +234,7 @@ const DEFAULTS = {
   timer: null,
   days: {},
   tasks: [],
+  areas: AREAS,
   goals: [],
   money: [],
   reviews: {},
@@ -242,11 +251,11 @@ const sleepHours = ({ bed, wake }) => {
 
 const habitColor = (id) => HABITS.find((h) => h.id === id).color;
 /** Cards criados pela pessoa viram hábitos iguais aos outros. */
-const customHabit = (h) => ({
-  id: h.id, label: h.name, area: h.area, icon: iconOf(h.icon), color: areaOf(h.area).color, since: h.since, custom: h,
+const customHabit = (state) => (h) => ({
+  id: h.id, label: h.name, area: h.area, icon: iconOf(h.icon), color: areaOf(state, h.area).color, since: h.since, custom: h,
   done: (d) => sum(d.extra[h.id]) >= h.target,
 });
-const allHabits = (state) => [...HABITS, ...state.habits.map(customHabit)];
+const allHabits = (state) => [...HABITS, ...state.habits.map(customHabit(state))];
 const activeHabits = (state) => allHabits(state).filter((h) => state.cards[h.id] !== false);
 /** Quanto do dia já foi cumprido e a frase curta de cada hábito. */
 const habitStatus = (state, h, key) => {
@@ -310,7 +319,91 @@ const goalPercent = (state, goal, today) => {
 /** Arredonda para baixo: 100% só aparece com a meta batida. */
 const wholePercent = (n) => Math.floor(n + 1e-6);
 const isMoney = (unit) => /^(r\$|reais|real)$/i.test(unit.trim());
-const goalAmount = (goal, n) => (isMoney(goal.unit) ? money(n) : `${number(n, 1)} ${goal.unit}`.trim());
+/** "Kg" vira "kg", e palavras acompanham o número: 1 obra, 5 obras. */
+const unitText = (unit, n) => {
+  const clean = unit.trim().replace(/^[A-ZÀ-Ý](?=[a-zà-ÿ])/, (c) => c.toLowerCase());
+  if (clean.length < 4 || / (de|da|do|na|no|por) /.test(clean)) return clean;
+  if (Math.abs(n) === 1) return clean.split(" ").map((w) => w.replace(/ões$/, "ão").replace(/([rz])es$/, "$1").replace(/([aeo])s$/, "$1")).join(" ");
+  return /^\S*[aeo]$/.test(clean) && !/ão$/.test(clean) ? `${clean}s` : clean;
+};
+/** Obras, peças e cursos só existem inteiros. Peso, distância, tempo, % e dinheiro têm vírgula. */
+const isWhole = (unit) => !isMoney(unit) && !/^(kg|km|%|horas?)?$/i.test(unit.trim());
+const goalAmount = (goal, n) => {
+  if (isMoney(goal.unit)) return money(n);
+  return goal.unit.trim() === "%" ? `${number(n, 1)}%` : `${number(n, 1)} ${unitText(goal.unit, n)}`.trim();
+};
+
+/** Primeiro palpite de quais hábitos ajudam uma meta. A pessoa troca quando quiser, dentro da meta. */
+const HABIT_HINTS = [
+  [/\b(pesar|peso|emagrecer|perder)\b/i, ["workout", "protein", "water"]],
+  [/\b(comer|alimenta\S*|dieta)\b/i, ["protein", "water"]],
+  [/\b(treinar|treinos?|correr|corrida|supino|maratona)\b/i, ["workout"]],
+  [/\b(ler|leitura|livros?)\b/i, ["reading"]],
+  [/\b(foco|cursos?|estudar)\b/i, ["deep"]],
+  [/(álcool|\bbeber\b)/i, ["sober"]],
+];
+const suggestHabits = (title) => [...new Set(HABIT_HINTS.flatMap(([pattern, ids]) => (pattern.test(title) ? ids : [])))];
+const AUTO_HABITS = ["workout", "deep", "reading"];
+const goalHabits = (state, goal) => {
+  const own = AUTO_HABITS.includes(goal.auto) ? goal.auto : goal.auto.startsWith("habit:") ? goal.auto.slice(6) : "";
+  return activeHabits(state).filter((h) => h.id === own || goal.habits.includes(h.id)).sort((a, b) => (b.id === own) - (a.id === own));
+};
+
+/** O único número do nome da meta. "value" vem vazio quando a escrita é ambígua, como "5.00". */
+const titleNumber = (title, unit) => {
+  if (/(por|na|no|ao) (semana|mês|dia)|todo/i.test(title)) return null;
+  const found = [...title.matchAll(/(\d[\d.,]*\d|\d)\s*(%|mil\b|[a-zà-ÿ]+)?/gi)].filter(([, n, after]) => n !== String(YEAR) && (after === "%") === (unit.trim() === "%") && after?.toLowerCase() !== "x");
+  if (found.length !== 1) return null;
+  const [, raw, after] = found[0];
+  const value = /^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(raw) ? Number(raw.replace(/\./g, "").replace(",", ".")) * (after?.toLowerCase() === "mil" ? 1000 : 1) : null;
+  return { raw, value, thousand: after?.toLowerCase() === "mil" };
+};
+
+/** Aponta a primeira incoerência de uma meta e como resolver. "patch" muda a meta; "open" só abre para preencher. */
+const goalIssue = (goal) => {
+  const { title, unit, start, current, target, auto } = goal;
+  const named = titleNumber(title, unit);
+  const perTime = unit.match(/^(\S+) (?:na|por|da|no|ao) (semana|mês|dia)$/i);
+  const all = [
+    !auto && start === target && current > target && {
+      kind: "start", text: "Para reduzir até o destino, a partida precisa ser o valor do começo.",
+      fixes: [{ label: `Partir de ${goalAmount(goal, current)}`, patch: { start: current } }, { label: "Digitar outro valor", open: true }],
+    },
+    !auto && start === 0 && /^kg$/i.test(unit.trim()) && /\b(pesar|peso|emagrecer)\b/i.test(title) && {
+      kind: "weight", text: "A partida está em 0 kg. Preencha o seu peso do começo e o de hoje para o percentual fazer sentido.",
+      fixes: [{ label: "Preencher", open: true }],
+    },
+    perTime && {
+      kind: "unit", text: `O destino ${number(target, 1)} é o total do ano, mas a unidade diz “${unit.trim()}”.`,
+      fixes: [{ label: `Usar “${unitText(perTime[1], target)}”`, patch: { unit: unitText(perTime[1], target) } }],
+    },
+    !auto && !named && /^unidades?$/i.test(unit.trim()) && target > 1 && {
+      kind: "once", text: `O destino está em ${goalAmount(goal, target)}. Se isso acontece uma vez só, o destino é 1.`,
+      fixes: [{ label: "Mudar destino para 1", patch: { target: 1 } }],
+    },
+    named && named.value !== target && named.value !== start && {
+      kind: "name", text: `O nome diz ${named.raw}${named.thousand ? " mil" : ""}, mas o destino é ${goalAmount(goal, target)}.`,
+      fixes: [
+        ...(named.value ? [{ label: `Mudar destino para ${number(named.value, 2)}`, patch: { target: named.value } }] : []),
+        ...(named.thousand ? [] : [{ label: `Mudar nome para ${number(target, 2)}`, patch: { title: title.replace(named.raw, number(target, 2)) } }]),
+      ],
+    },
+  ];
+  return all.find((x) => x && !goal.ignored.includes(x.kind)) ?? null;
+};
+
+/** A reserva aparece em Dinheiro e na meta ligada a ela. As duas mudam juntas. */
+const setSaving = (s, { saveStart = s.targets.saveStart, save = s.targets.save }) => ({
+  ...s, targets: { ...s.targets, saveStart, save },
+  goals: s.goals.map((g) => (g.auto === "save" ? { ...g, start: saveStart, target: save } : g)),
+});
+const patchGoal = (id, patch) => (s) => {
+  const goals = s.goals.map((g) => (g.id === id ? { ...g, ...patch } : g));
+  const goal = goals.find((g) => g.id === id);
+  const next = { ...s, goals };
+  return goal?.auto === "save" && ("start" in patch || "target" in patch || "auto" in patch) ? setSaving(next, { saveStart: goal.start, save: goal.target }) : next;
+};
+const currentPatch = (goal, value, date) => ({ current: value, log: [...goal.log.filter((x) => x.date !== date), { date, value }] });
 const goalSummary = (state, goal, today) =>
   `partida ${goalAmount(goal, goal.start)}, hoje ${goalAmount(goal, goalValue(state, goal, today))}, destino ${goalAmount(goal, goal.target)}`;
 const areaPercent = (state, area, today) => {
@@ -352,7 +445,9 @@ const removeCategory = (type, name) => (s) => ({ ...s, categories: { ...s.catego
 const nextMilestone = (state, goal, today) => {
   const part = Math.floor(goalPercent(state, goal, today) / 25 + 1e-6) + 1;
   const at = goal.start + ((goal.target - goal.start) * part) / 4;
-  return part < 4 && goal.target !== goal.start ? goalAmount(goal, Math.abs(goal.target - goal.start) >= 100 ? Math.round(at) : at) : "";
+  if (part > 3 || goal.target === goal.start) return "";
+  const step = isWhole(goal.unit) ? (goal.target > goal.start ? Math.ceil(at) : Math.floor(at)) : Math.abs(goal.target - goal.start) >= 100 ? Math.round(at) : at;
+  return step === goal.target ? "" : goalAmount(goal, step);
 };
 /** Quanto falta e o ritmo semanal para fechar a meta até 31 de dezembro. */
 const goalPace = (state, goal, today) => {
@@ -411,7 +506,11 @@ function normalize(raw) {
   const s = isObject(raw) ? raw : {};
   const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
   const numbers = (v) => (Array.isArray(v) ? v.map(amount) : []);
-  const areaId = (v) => (AREAS.some((a) => a.id === v) ? v : "disciplina");
+  const savedAreas = list(s.areas).filter((a) => text(a.id) && text(a.name).trim()).map((a) => ({
+    id: a.id, name: a.name, icon: iconName(a.icon, "Star"), color: isHex(a.color) ? a.color : "#3a80c1",
+  }));
+  const areas = savedAreas.length ? savedAreas : AREAS;
+  const areaId = (v) => [v, "disciplina", areas[0].id].find((id) => areas.some((a) => a.id === id));
   const targets = { ...DEFAULTS.targets };
   for (const key of Object.keys(targets)) {
     if (isObject(s.targets) && Number(s.targets[key]) >= 0) targets[key] = Number(s.targets[key]);
@@ -440,13 +539,14 @@ function normalize(raw) {
   }));
   const autoKey = (v) => {
     const key = { incomeRobotizz: "income:robotizz", incomeDejavite: "income:dejavite" }[v] ?? text(v);
-    return Object.hasOwn(AUTO_SOURCES, key) || key.startsWith("income:") ? key : "";
+    return Object.hasOwn(AUTO_SOURCES, key) || /^(income|habit):./.test(key) ? key : "";
   };
 
   return {
     sample: s.sample === true,
     accent: isHex(s.accent?.ok) && isHex(s.accent?.hi) ? { ok: s.accent.ok, hi: s.accent.hi } : null,
     icons: Object.fromEntries(Object.entries(isObject(s.icons) ? s.icons : {}).filter(([, v]) => Object.hasOwn(ICONS, v))),
+    areas,
     habits,
     sources,
     categories,
@@ -477,6 +577,8 @@ function normalize(raw) {
       // Metas antigas não tinham partida. Valor atual acima do destino indica meta de reduzir, como peso.
       const start = g.start === undefined ? (!auto && target > 0 && current > target ? current : 0) : amount(g.start);
       return { id: text(g.id) || newId(), area: areaId(g.area), title: text(g.title), unit: text(g.unit), start, current, target, auto,
+        habits: Array.isArray(g.habits) ? g.habits.filter(text) : suggestHabits(text(g.title)),
+        ignored: Array.isArray(g.ignored) ? g.ignored.filter(text) : [],
         log: list(g.log).filter((x) => x && isDateKey(x.date)).map((x) => ({ date: x.date, value: amount(x.value) })).slice(-180) };
     }),
     money: list(s.money).filter((m) => isDateKey(m.date)).map((m) => ({
@@ -941,7 +1043,7 @@ function buildContext(state, today) {
     const d = dayOf(state, k);
     return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}${state.habits.map((h) => `; ${h.name} ${h.kind === "check" ? (sum(d.extra[h.id]) ? "sim" : "não") : `${sum(d.extra[h.id])} ${h.unit}`}`).join("")}.`;
   });
-  const goals = state.goals.map((g) => `${areaOf(g.area).label}: ${g.title} (${goalSummary(state, g, today)})`);
+  const goals = state.goals.map((g) => `${areaOf(state, g.area).label}: ${g.title} (${goalSummary(state, g, today)})`);
   const week = weekOf(today);
   const tasks = state.tasks.filter((x) => x.date >= week[0] && x.date <= addDays(week[6], 7))
     .map((x) => `${x.date} ${x.time || "sem hora"} ${x.title} [${x.area}]${x.done ? " (feito)" : ""}`);
@@ -1163,6 +1265,22 @@ function IconGrid({ value, onPick }) {
   );
 }
 
+function ColorPicker({ value, onPick }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm text-[var(--mute)]">Cor</p>
+      <div role="group" aria-label="Cor" className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+        {Object.entries(COLORS).map(([color, label]) => (
+          <button key={color} type="button" aria-label={label} title={label} aria-pressed={value === color} onClick={() => onPick(color)}
+            className={`flex h-11 cursor-pointer items-center justify-center rounded-xl text-[#111] ${ring}`} style={{ backgroundColor: color }}>
+            {value === color && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Cria ou edita algo com nome e ícone: fonte, categoria, banco ou card. "fields" recebe (rascunho, mudar). */
 function ItemDialog({ title, subtitle, item, taken = [], fields, onSave, onDelete, deleteLabel = "Excluir", onClose }) {
   const [draft, setDraft] = useState(item);
@@ -1209,7 +1327,7 @@ function NumberInput({ value, onChange, ...props }) {
 function AreaSelect(props) {
   return (
     <select className={inputClass} {...props}>
-      {AREAS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+      {areasOf(usePlannerContext().state).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
     </select>
   );
 }
@@ -1305,12 +1423,12 @@ function useDay() {
 
 const habitTopic = (id, title, question) => ({ title, tip: id, question });
 
-function QuickAdd({ field, options }) {
+function QuickAdd({ field, options, soft }) {
   const { day, push, undo } = useDay();
   return (
     <div className="flex flex-wrap gap-2">
       {options.map(([label, value], i) => (
-        <Button key={label} kind={i === 0 ? "main" : "soft"} onClick={() => push(field, value)}>{label}</Button>
+        <Button key={label} kind={i === 0 && !soft ? "main" : "soft"} onClick={() => push(field, value)}>{label}</Button>
       ))}
       <Button onClick={() => undo(field)} disabled={!day[field].length}>
         <Undo2 className="h-4 w-4" aria-hidden="true" /> Desfazer
@@ -1393,9 +1511,8 @@ function WorkoutCard() {
 }
 
 /** Cronômetro de foco. Fica salvo no planner, então sobrevive a recarregar a página. */
-function FocusTimer() {
-  const { state, update, today } = usePlannerContext();
-  const { timer } = state;
+/** Segundos que faltam no bloco em andamento, atualizados a cada segundo. */
+function useTimeLeft(timer) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!timer) return undefined;
@@ -1403,25 +1520,61 @@ function FocusTimer() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
   }, [timer]);
+  const elapsed = timer ? Math.max(0, (now - timer.start) / 1000) : 0;
+  return { elapsed, left: timer ? Math.max(0, Math.ceil(timer.minutes * 60 - elapsed)) : 0 };
+}
+const clock = (seconds) => `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+
+function FocusTimer() {
+  const { state, update, today } = usePlannerContext();
+  const { timer } = state;
+  const [other, setOther] = useState("");
+  const { elapsed, left } = useTimeLeft(timer);
   if (!timer) {
-    return <Button onClick={() => update((s) => ({ ...s, timer: { start: Date.now(), minutes: 50 } }))}><Play className="h-4 w-4" aria-hidden="true" /> Iniciar bloco de 50 min</Button>;
+    const start = (minutes) => update((s) => ({ ...s, timer: { start: Date.now(), minutes } }));
+    const submit = (e) => {
+      e.preventDefault();
+      if (Number(other) >= 1) start(Math.min(600, Math.round(Number(other))));
+    };
+    return (
+      <div>
+        <h4 className="mb-2 text-sm text-[var(--mute)]">Começar agora, com cronômetro</h4>
+        <div className="flex flex-wrap gap-2">
+          {[15, 25, 50, 90].map((m) => <Button key={m} kind="main" aria-label={`Iniciar bloco de ${m} min`} onClick={() => start(m)}><Play className="h-4 w-4" aria-hidden="true" /> {m} min</Button>)}
+        </div>
+        <form onSubmit={submit} className="mt-2 flex gap-2">
+          <input type="number" inputMode="numeric" min="1" max="600" step="1" aria-label="Outro tempo, em minutos" placeholder="Outro tempo, em minutos" value={other} onChange={(e) => setOther(e.target.value)} className={inputClass} />
+          <Button type="submit" disabled={!(Number(other) >= 1)}>Iniciar</Button>
+        </form>
+      </div>
+    );
   }
-  const elapsed = Math.max(0, (now - timer.start) / 1000);
-  const left = Math.max(0, Math.ceil(timer.minutes * 60 - elapsed));
   const done = Math.min(timer.minutes, Math.floor(elapsed / 60));
-  const finish = () => update((s) => {
+  const finish = (minutes) => update((s) => {
     const day = dayOf(s, today);
-    return { ...s, timer: null, days: done ? { ...s.days, [today]: { ...day, deep: [...day.deep, done] } } : s.days };
+    return { ...s, timer: null, days: minutes ? { ...s.days, [today]: { ...day, deep: [...day.deep, minutes] } } : s.days };
   });
   return (
     <div className="flex flex-col gap-3">
-      <div className={`text-5xl text-[var(--ink)] tabular-nums ${display}`}>{`${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</div>
+      <div className={`text-5xl text-[var(--ink)] tabular-nums ${display}`}>{clock(left)}</div>
       <Bar percent={percentOf(elapsed, timer.minutes * 60)} label="Bloco de foco" color="var(--hi)" thin />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="text-sm text-[var(--ink)]">{left ? "Foco em andamento" : "Bloco concluído"}</p>
-        <Button kind={left ? "soft" : "main"} onClick={finish}>{done ? `Registrar ${done} min` : "Cancelar"}</Button>
+      <p className="text-sm text-[var(--ink)]">{left ? `Bloco de ${timer.minutes} min em andamento` : "Bloco concluído"}</p>
+      <div className="flex flex-wrap gap-2">
+        {done > 0 && <Button kind={left ? "soft" : "main"} onClick={() => finish(done)}>{left ? "Parar e registrar" : "Registrar"} {done} min</Button>}
+        {left > 0 && <Button kind="ghost" onClick={() => finish(0)}>Cancelar bloco</Button>}
       </div>
     </div>
+  );
+}
+
+/** Na linha do hábito: inicia um bloco ou mostra quanto falta. */
+function FocusButton({ color, onOpen }) {
+  const { timer } = usePlannerContext().state;
+  const { left } = useTimeLeft(timer);
+  return (
+    <Button className="relative z-10 shrink-0 tabular-nums hover:brightness-95" style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, var(--card))` }} onClick={onOpen}>
+      {timer ? (left ? clock(left) : "Registrar") : <><Play className="h-4 w-4" aria-hidden="true" /> Iniciar</>}
+    </Button>
   );
 }
 
@@ -1429,11 +1582,11 @@ function FocusTimer() {
 function CompanyCard({ company }) {
   const { day, change, state, date, targets } = useDay();
   const { today } = usePlannerContext();
-  const area = areaOf(company.id);
+  const area = areaOf(state, company.id);
   const week = weekOf(date);
   const add = (key, n) => change({ kpis: { ...day.kpis, [key]: Math.max(0, day.kpis[key] + n) } });
   return (
-    <Card icon={area.icon} color={area.color} title={company.label} subtitle="Indicadores da semana" ask={areaTopic(area)}>
+    <Card icon={area.icon} color={area.color} title={area.label} subtitle="Indicadores da semana" ask={areaTopic(area)}>
       {company.kpis.map(([key, label]) => {
         const total = sum(week.map((k) => dayOf(state, k).kpis[key]));
         return (
@@ -1460,8 +1613,11 @@ function CounterCard({ habit, options, read, target, describe, question }) {
   const { state, date } = useDay();
   return (
     <HabitDetail ask={habitTopic(habit.id, habit.label, question)}>
-      <QuickAdd field={habit.id} options={options} />
       {habit.id === "deep" && <FocusTimer />}
+      <div>
+        {habit.id === "deep" && <h4 className="mb-2 text-sm text-[var(--mute)]">Já fiz, só anotar</h4>}
+        <QuickAdd field={habit.id} options={options} soft={habit.id === "deep"} />
+      </div>
       <WeekBars date={date} read={read} target={target} describe={describe} color={habit.color} />
       <Tip id={habit.id}>{habitTip(state, habit.id, date)}</Tip>
     </HabitDetail>
@@ -1525,7 +1681,7 @@ function HabitCard({ habit }) {
   if (habit.id === "sober") return <SoberCard />;
   const props = {
     protein: { options: [["+20 g", 20], ["+30 g", 30], ["+40 g", 40]], describe: (n) => `${number(n)} g`, question: "Que refeições me ajudam a bater a proteína hoje?" },
-    deep: { options: [["+50 min", 50], ["+25 min", 25], ["+90 min", 90]], describe: (n) => hoursText(n / 60), question: "Quando devo encaixar meus blocos de foco e em quê?" },
+    deep: { options: [["+15 min", 15], ["+25 min", 25], ["+50 min", 50], ["+90 min", 90]], describe: (n) => hoursText(n / 60), question: "Quando devo encaixar meus blocos de foco e em quê?" },
     reading: { options: [["+10 pág.", 10], ["+5", 5], ["+20", 20]], describe: (n) => `${number(n)} pág.`, question: "Como crio constância na leitura?" },
   }[habit.id];
   return <CounterCard habit={habit} target={targets[habit.id]} read={(d) => sum(d[habit.id])} {...props} />;
@@ -1557,15 +1713,18 @@ function HabitAction({ habit, open, onOpen }) {
   }
   if (open) return null;
   if (id === "sleep") return sleepHours(day) ? null : <Button className="relative z-10" onClick={onOpen}>Registrar</Button>;
+  if (id === "deep") return <FocusButton color={color} onOpen={onOpen} />;
   const [text, add] = custom
     ? [`+${`${number(custom.step, 1)} ${custom.unit}`.trim()}`, () => setExtra([...extra, custom.step])]
-    : { water: ["+ copo", () => push(id, 250)], protein: ["+20 g", () => push(id, 20)], deep: ["+50 min", () => push(id, 50)], reading: ["+10 pág.", () => push(id, 10)] }[id];
+    : { water: ["+ copo", () => push(id, 250)], protein: ["+20 g", () => push(id, 20)], reading: ["+10 pág.", () => push(id, 10)] }[id];
   return <Button className="relative z-10 shrink-0 hover:brightness-95" style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, var(--card))` }} onClick={add}>{text}</Button>;
 }
 
 function HabitRow({ habit }) {
   const { state, date } = useDay();
-  const [open, setOpen] = useState(habit.id === "deep" && Boolean(state.timer));
+  // go("hoje", "deep") abre Hoje com o hábito já expandido.
+  const { area } = usePlannerContext();
+  const [open, setOpen] = useState(area === habit.id || (habit.id === "deep" && Boolean(state.timer)));
   const { percent, text } = habitStatus(state, habit, date);
   return (
     <li className="border-t border-[var(--line)] first:border-t-0">
@@ -1589,8 +1748,8 @@ function HabitRow({ habit }) {
 }
 
 function TaskForm({ date, goal, onClose }) {
-  const { update } = usePlannerContext();
-  const [draft, setDraft] = useState({ title: "", time: "", area: goal?.area ?? "robotizz", date });
+  const { state, update } = usePlannerContext();
+  const [draft, setDraft] = useState({ title: "", time: "", area: goal?.area ?? areaIdOr(state, "robotizz"), date });
   const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
   const submit = (e) => {
     e.preventDefault();
@@ -1622,7 +1781,7 @@ function TaskList({ date, compact = false }) {
   return (
     <div className="flex flex-col gap-1">
       {tasks.map((task) => {
-        const area = areaOf(task.area);
+        const area = areaOf(state, task.area);
         const box = <input type="checkbox" checked={task.done} onChange={() => toggle(task.id)} className="peer sr-only" />;
         const title = <span className={`block break-words ${task.done ? "text-[var(--mute)] line-through" : "font-medium text-[var(--ink)]"}`}>{task.title}</span>;
         const trash = <IconButton icon={Trash2} label={`Excluir ${task.title}`} onClick={() => remove(task.id)} />;
@@ -1734,7 +1893,7 @@ function TodayView() {
 
       <Section title={`Metas de ${YEAR}`} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
-        {AREAS.map((area) => {
+        {areasOf(state).map((area) => {
           const percent = areaPercent(state, area.id, today);
           return (
             <button key={area.id} type="button" onClick={() => go("metas", area.id)}
@@ -1805,7 +1964,7 @@ function GoalTrack({ percent, label, color }) {
 
 /** Evolução dos valores digitados em "Onde estou", com a linha do destino. */
 function GoalChart({ goal }) {
-  const color = areaOf(goal.area).color;
+  const color = areaOf(usePlannerContext().state, goal.area).color;
   const { log } = goal;
   if (log.length < 2) return <p className="text-sm text-[var(--mute)]">O gráfico aparece a partir do segundo dia em que você atualizar “Onde estou”.</p>;
   const values = [...log.map((x) => x.value), goal.target, goal.start];
@@ -1832,7 +1991,7 @@ function GoalChart({ goal }) {
 }
 
 const GOAL_POINTS = [["start", "Ponto de partida", "Partida"], ["current", "Onde estou", "Hoje"], ["target", "Onde quero chegar", "Meta"]];
-const UNITS = ["kg", "R$", "%", "horas", "livros", "clientes"];
+const UNITS = ["kg", "km", "R$", "%", "dias", "vezes", "horas", "páginas", "livros", "cursos", "clientes", "assinantes", "obras", "visitas"];
 
 function UnitInput(props) {
   const id = useId();
@@ -1847,7 +2006,8 @@ function UnitInput(props) {
 function GoalRow({ goal }) {
   const { state, update, today } = usePlannerContext();
   const [open, setOpen] = useState(false);
-  const change = (patch) => update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === goal.id ? { ...g, ...patch } : g)) }));
+  const change = (patch) => update(patchGoal(goal.id, patch));
+  const issue = goalIssue(goal);
   const value = goalValue(state, goal, today);
   const percent = goalPercent(state, goal, today);
   const next = planOf(state, goal).find((t) => !t.done);
@@ -1863,14 +2023,14 @@ function GoalRow({ goal }) {
           </span>
         </span>
       </button>
-      <GoalTrack percent={percent} label={goal.title} color={areaOf(goal.area).color} />
+      <GoalTrack percent={percent} label={goal.title} color={areaOf(state, goal.area).color} />
       {open ? (
         <div className="mt-3 grid grid-cols-3 items-end gap-2 sm:gap-3">
           {GOAL_POINTS.map(([key, label]) => (
             <Field key={key} label={label}>
               {key === "current" && goal.auto
                 ? <output className="flex min-h-12 items-center text-base font-semibold text-[var(--ink)]">{number(value, 1)}</output>
-                : <NumberInput value={goal[key]} onChange={(n) => change({ [key]: n, ...(key === "current" && { log: [...goal.log.filter((x) => x.date !== today), { date: today, value: n }] }) })} />}
+                : <NumberInput value={goal[key]} onChange={(n) => change(key === "current" ? currentPatch(goal, n, today) : { [key]: n })} />}
             </Field>
           ))}
         </div>
@@ -1885,6 +2045,15 @@ function GoalRow({ goal }) {
         </dl>
       )}
       <p className="mt-2 text-sm text-[var(--mute)]">{goalPace(state, goal, today)}{milestone && ` Próximo marco: ${milestone}.`}</p>
+      {issue && (
+        <div role="note" className="mt-3 rounded-2xl bg-[var(--wash)] p-4">
+          <p className="flex gap-2 text-sm text-[var(--ink)]"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" /> {issue.text}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {issue.fixes.filter((f) => !f.open || !open).map((f) => <Button key={f.label} onClick={() => (f.open ? setOpen(true) : change(f.patch))}>{f.label}</Button>)}
+            <Button kind="ghost" onClick={() => change({ ignored: [...goal.ignored, issue.kind] })}>Está certo assim</Button>
+          </div>
+        </div>
+      )}
       {next && !open && <p className="mt-1 text-sm break-words text-[var(--ink)]">Próximo passo: {next.title}, {next.date === today ? "hoje" : shortDate(next.date)}</p>}
       {open && (
         <div className="mt-4 mb-2 grid gap-4 sm:grid-cols-2">
@@ -1898,6 +2067,21 @@ function GoalRow({ goal }) {
             </select>
           </Field>
           <Field label="Unidade"><UnitInput value={goal.unit} onChange={(e) => change({ unit: e.target.value })} /></Field>
+          <Field label="Aba"><AreaSelect value={goal.area} onChange={(e) => change({ area: e.target.value })} /></Field>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-2 text-sm text-[var(--mute)]">Hábitos que ajudam nesta meta</legend>
+            <div className="flex flex-wrap gap-2">
+              {activeHabits(state).map((h) => {
+                const on = goalHabits(state, goal).some((x) => x.id === h.id);
+                return (
+                  <button key={h.id} type="button" aria-pressed={on} onClick={() => change({ habits: on ? goal.habits.filter((id) => id !== h.id) : [...goal.habits, h.id] })}
+                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold ${on ? "bg-[var(--ink)] text-[var(--bg)]" : "bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: h.color }} />{h.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
           {goal.auto && <p className="text-sm text-[var(--mute)] sm:col-span-2">“Onde estou” é o ponto de partida mais o que você registra no planner. Para digitar à mão, escolha “Eu atualizo”.</p>}
           <ConfirmButton className="sm:justify-self-start" confirm="Excluir mesmo?" onConfirm={() => update((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== goal.id) }))}>
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir meta
@@ -1921,7 +2105,7 @@ function GoalForm({ area }) {
   const submit = (e) => {
     e.preventDefault();
     if (!draft.title.trim() || !filled || start === target) return;
-    update((s) => ({ ...s, goals: [...s.goals, { id: newId(), area, title: draft.title.trim(), start, current: draft.current === "" ? start : Number(draft.current), target, unit, auto: "", log: [] }] }));
+    update((s) => ({ ...s, goals: [...s.goals, { id: newId(), area, title: draft.title.trim(), start, current: draft.current === "" ? start : Number(draft.current), target, unit, auto: "", log: [], ignored: [], habits: suggestHabits(draft.title) }] }));
     setDraft(null);
   };
   const point = { type: "number", min: "0", step: "any", inputMode: "decimal", className: inputClass };
@@ -1972,15 +2156,65 @@ function AreaCard({ area }) {
   );
 }
 
+/** Cada meta da área com o que move o número dela, na mesma ordem da lista ao lado. */
+function GoalMovers({ goals, area }) {
+  const { state, update, today, go } = usePlannerContext();
+  const { day, change, date } = useDay();
+  const linked = new Set(goals.flatMap((g) => goalHabits(state, g).map((h) => h.id)));
+  const loose = activeHabits(state).filter((h) => h.area === area.id && !linked.has(h.id));
+  return (
+    <Card title="Atualizar as metas" subtitle={date === today ? "Na mesma ordem da lista de metas" : `Registrando em ${weekdayShort(date)}, ${shortDate(date)}`}>
+      <ul className="-my-4">
+        {goals.map((goal) => {
+          const value = goalValue(state, goal, today);
+          const kpi = KPI_KEYS.includes(goal.auto) ? goal.auto : "";
+          const counted = !goal.auto && isWhole(goal.unit) && Math.abs(goal.target - goal.start) <= 1000;
+          const step = (n) => update(kpi
+            ? (s) => { const d = dayOf(s, date); return { ...s, days: { ...s.days, [date]: { ...d, kpis: { ...d.kpis, [kpi]: Math.max(0, d.kpis[kpi] + n) } } } }; }
+            : patchGoal(goal.id, currentPatch(goal, Math.max(0, goal.current + n), today)));
+          return (
+            <li key={goal.id} className="border-t border-[var(--line)] py-4 first:border-t-0">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold break-words text-[var(--ink)]">{goal.title || "Meta sem nome"}</p>
+                  <p className="text-sm text-[var(--mute)]">{goal.target < goal.start ? `Hoje ${goalAmount(goal, value)}, destino ${goalAmount(goal, goal.target)}` : `${number(value, 2)} de ${goalAmount(goal, goal.target)}`}</p>
+                </div>
+                {(kpi || counted) && (
+                  <div className="flex shrink-0 gap-1">
+                    <IconButton icon={Minus} label={`Tirar 1 de ${goal.title}`} disabled={kpi ? !day.kpis[kpi] : !goal.current} onClick={() => step(-1)} className="disabled:opacity-30" />
+                    <IconButton icon={Plus} label={`Somar 1 em ${goal.title}`} onClick={() => step(1)} className="bg-[var(--line)] text-[var(--ink)]" />
+                  </div>
+                )}
+                {!goal.auto && !counted && <div className="w-28 shrink-0"><NumberInput aria-label={`Atualizar ${goal.title}`} value={goal.current} onChange={(n) => update(patchGoal(goal.id, currentPatch(goal, n, today)))} /></div>}
+              </div>
+              {goalHabits(state, goal).map((h) => (
+                <div key={h.id} className="mt-2 flex min-h-11 items-center gap-3">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: h.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 text-sm text-[var(--ink)]">{h.label}</span>
+                  <span className="flex gap-1" role="img" aria-label={`${weekOf(date).filter((k) => h.done(dayOf(state, k), state.targets)).length} de 7 dias na semana`}>
+                    {weekOf(date).map((k) => <span key={k} className="h-5 w-2 rounded-full" style={{ backgroundColor: h.done(dayOf(state, k), state.targets) ? h.color : "var(--line)" }} />)}
+                  </span>
+                  <span className="flex w-24 shrink-0 justify-end"><HabitAction habit={h} onOpen={() => go("hoje", h.id)} /></span>
+                </div>
+              ))}
+            </li>
+          );
+        })}
+      </ul>
+      {loose.length > 0 && <p className="text-sm text-[var(--mute)]">Sem meta ligada: {loose.map((h) => h.label).join(", ")}. Para ligar, abra uma meta e toque no hábito.</p>}
+    </Card>
+  );
+}
+
 function AreaPanel({ area }) {
   const { state, today, go } = usePlannerContext();
   const goals = state.goals.filter((g) => g.area === area.id);
-  const habits = activeHabits(state).filter((h) => h.area === area.id);
-  const week = weekOf(today);
   const tasks = state.tasks.filter((t) => t.area === area.id && !t.done && t.date >= today).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1)).slice(0, 6);
   const month = moneyOf(state, today.slice(0, 7));
-  const company = COMPANIES.find((c) => c.id === area.id);
-  const source = activeSources(state).find((x) => x.id === area.id);
+  // Os quadros de dinheiro só aparecem quando alguma meta da aba depende deles.
+  const inMoney = goals.some((g) => isMoney(g.unit));
+  const saving = goals.some((g) => g.auto === "save");
+  const sources = activeSources(state).filter((x) => goals.some((g) => g.auto === `income:${x.id}`) || (x.id === area.id && inMoney));
   const percent = areaPercent(state, area.id, today);
 
   return (
@@ -2003,29 +2237,13 @@ function AreaPanel({ area }) {
         </Card>
       </div>
       <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
-        {company && <CompanyCard company={company} />}
-        {source && <IncomeCard source={source} month={today.slice(0, 7)} />}
-        {area.id === "dinheiro" && (
-          <>
-            <SavingCard />
-            <Card title="Gastos pessoais do mês" aside={<Button onClick={() => go("dinheiro")}>Abrir</Button>}>
-              <Big value={money(month.spent)} />
-              <SpendMeter spent={month.spent} limit={state.targets.spend} />
-            </Card>
-          </>
-        )}
-        {habits.length > 0 && (
-          <Card title="Hábitos que puxam esta área" subtitle="Dias cumpridos nesta semana">
-            {habits.map((h) => {
-              const done = week.map((k) => h.done(dayOf(state, k), state.targets));
-              return (
-                <div key={h.id} className="flex items-center gap-3">
-                  <span className="min-w-0 flex-1 text-[var(--ink)]">{h.label}</span>
-                  <span className="flex gap-1" aria-hidden="true">{done.map((ok, i) => <span key={week[i]} className="h-5 w-3.5 rounded" style={{ backgroundColor: ok ? h.color : "var(--line)" }} />)}</span>
-                  <span className="w-8 text-right text-sm text-[var(--mute)]">{done.filter(Boolean).length}/7</span>
-                </div>
-              );
-            })}
+        {goals.length > 0 && <GoalMovers goals={goals} area={area} />}
+        {sources.map((x) => <IncomeCard key={x.id} source={x} month={today.slice(0, 7)} />)}
+        {saving && <SavingCard />}
+        {area.id === "dinheiro" && inMoney && (
+          <Card title="Gastos pessoais do mês" aside={<Button onClick={() => go("dinheiro")}>Abrir</Button>}>
+            <Big value={money(month.spent)} />
+            <SpendMeter spent={month.spent} limit={state.targets.spend} />
           </Card>
         )}
       </div>
@@ -2033,26 +2251,55 @@ function AreaPanel({ area }) {
   );
 }
 
+function AreaDialog({ area, onClose }) {
+  const { state, update, go } = usePlannerContext();
+  const goals = area ? state.goals.filter((g) => g.area === area.id).length : 0;
+  const rest = area ? state.areas.filter((a) => a.id !== area.id) : [];
+  const id = useRef(area?.id ?? `a-${newId()}`).current;
+  const save = ({ name, icon, color }) => {
+    update((s) => ({ ...s, areas: area ? s.areas.map((a) => (a.id === id ? { ...a, name, icon, color } : a)) : [...s.areas, { id, name, icon, color }] }));
+    if (!area) go("metas", id);
+  };
+  const move = (x) => (x.area === id ? { ...x, area: rest[0].id } : x);
+  const remove = () => {
+    update((s) => ({ ...s, areas: s.areas.filter((a) => a.id !== id), tasks: s.tasks.map(move), habits: s.habits.map(move) }));
+    go("metas");
+  };
+  return (
+    <ItemDialog title={area ? `Editar ${area.label}` : "Nova aba de metas"}
+      subtitle={goals ? `Mudar o nome mantém as metas. Para excluir a aba, antes mova ou exclua ${goals === 1 ? "a meta dela" : `as ${goals} metas dela`}.` : "Exemplos: Família, Viagens, Saúde mental."}
+      item={area ? state.areas.find((a) => a.id === area.id) : { name: "", icon: "Star", color: Object.keys(COLORS)[state.areas.length % 10] }}
+      taken={state.areas.map((a) => a.name)} onSave={save} onDelete={area && !goals && rest.length > 0 && remove} deleteLabel="Excluir aba" onClose={onClose}
+      fields={(draft, change) => <ColorPicker value={draft.color} onPick={(color) => change({ color })} />} />
+  );
+}
+
 function GoalsView() {
   const { state, today, area, go } = usePlannerContext();
-  const selected = AREAS.find((a) => a.id === area);
-  const active = AREAS.filter((a) => state.goals.some((g) => g.area === a.id));
+  const [dialog, setDialog] = useState(null);
+  const areas = areasOf(state);
+  const selected = areas.find((a) => a.id === area);
+  const active = areas.filter((a) => state.goals.some((g) => g.area === a.id));
   const average = active.length ? Math.round(sum(active.map((a) => areaPercent(state, a.id, today))) / active.length) : 0;
   return (
     <>
       <PageTitle title={selected ? selected.label : `Minhas metas de ${YEAR}`}
-        subtitle={selected ? "" : `${plural(state.goals.length, "meta", "metas")} em ${plural(active.length, "área", "áreas")}, ${average}% do caminho feito`} />
+        subtitle={selected ? "" : `${plural(state.goals.length, "meta", "metas")} em ${plural(active.length, "área", "áreas")}, ${average}% do caminho feito`}>
+        {selected && <Button onClick={() => setDialog(selected)}><Pencil className="h-4 w-4" aria-hidden="true" /> Editar aba</Button>}
+      </PageTitle>
       <div className="mb-6 flex flex-wrap gap-2">
-        {[{ id: null, label: "Todas" }, ...AREAS].map((a) => (
-          <button key={a.label} type="button" aria-pressed={area === a.id} onClick={() => go("metas", a.id)}
+        {[{ id: null, label: "Todas" }, ...areas].map((a) => (
+          <button key={a.id ?? "todas"} type="button" aria-pressed={area === a.id} onClick={() => go("metas", a.id)}
             className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${area === a.id ? "bg-[var(--ink)] text-[var(--bg)]" : "bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--line)]"} ${ring}`}>
             {a.color && <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: a.color }} />}
             {a.label}
           </button>
         ))}
+        <Button kind="ghost" onClick={() => setDialog({})}><Plus className="h-4 w-4" aria-hidden="true" /> Nova aba</Button>
       </div>
+      {dialog && <AreaDialog area={dialog.id ? dialog : null} onClose={() => setDialog(null)} />}
       {selected ? <AreaPanel key={selected.id} area={selected} /> : (
-        <Grid className="items-start lg:grid-cols-2 2xl:grid-cols-3">{AREAS.map((a) => <AreaCard key={a.id} area={a} />)}</Grid>
+        <Grid className="items-start lg:grid-cols-2 2xl:grid-cols-3">{areas.map((a) => <AreaCard key={a.id} area={a} />)}</Grid>
       )}
     </>
   );
@@ -2234,7 +2481,7 @@ function SpendCard({ month }) {
   const expected = (limit * (at + 1)) / days.length;
   const gap = expected - (totals[at] ?? 0);
   const over = limit > 0 && m.spent > limit;
-  const color = over ? "var(--warn)" : areaOf("dinheiro").color;
+  const color = over ? "var(--warn)" : areaOf(state, "dinheiro").color;
   const move = (e) => {
     const box = e.currentTarget.getBoundingClientRect();
     setPicked(Math.max(0, Math.min(elapsed.length - 1, Math.round(((e.clientX - box.left) / box.width) * days.length) - 1)));
@@ -2270,7 +2517,7 @@ function SavingCard({ className = "" }) {
   const plan = savingPlan(state, today);
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
-  const setTarget = (key) => (value) => update((s) => ({ ...s, targets: { ...s.targets, [key]: value } }));
+  const setTarget = (key) => (value) => update((s) => setSaving(s, { [key]: value }));
   const save = (value) => update((s) => ({
     ...s, money: [...s.money, { id: newId(), date: today, type: "save", origin: "pessoal", bank: "", category: s.categories.save[0].name, note: "Guardado", amount: value }],
   }));
@@ -2284,7 +2531,7 @@ function SavingCard({ className = "" }) {
     <Card {...cardIcon("saving", "PiggyBank")} title={saveStart ? `Chegar a ${money(target)} guardados` : `Guardar ${money(target)} em ${YEAR}`} className={className}
       aside={<IconButton icon={Pencil} label="Editar partida e meta da reserva" onClick={() => setEditing(true)} className="-my-2 -mr-2" />}>
       <Big value={money(plan.have)}>{plan.percent}% do caminho</Big>
-      <Bar percent={plan.percent} label="Dinheiro guardado" color={areaOf("dinheiro").color} />
+      <Bar percent={plan.percent} label="Dinheiro guardado" color={areaOf(state, "dinheiro").color} />
       <dl className="flex justify-between gap-4 text-sm">
         <div><dt className="text-[var(--mute)]">Partida</dt><dd className="text-[var(--ink)]">{money(saveStart)}</dd></div>
         <div className="text-right"><dt className="text-[var(--mute)]">Meta</dt><dd className="text-[var(--ink)]">{money(target)}</dd></div>
@@ -2324,17 +2571,7 @@ function SourceDialog({ source, onClose }) {
       fields={(draft, change) => (
         <>
           <Field label="Meta de faturamento por mês (R$)"><NumberInput value={draft.target} onChange={(target) => change({ target })} /></Field>
-          <div>
-            <p className="mb-2 text-sm text-[var(--mute)]">Cor</p>
-            <div role="group" aria-label="Cor" className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-              {Object.entries(COLORS).map(([color, label]) => (
-                <button key={color} type="button" aria-label={label} title={label} aria-pressed={draft.color === color} onClick={() => change({ color })}
-                  className={`flex h-11 cursor-pointer items-center justify-center rounded-xl text-[#111] ${ring}`} style={{ backgroundColor: color }}>
-                  {draft.color === color && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ColorPicker value={draft.color} onPick={(color) => change({ color })} />
         </>
       )} />
   );
@@ -2606,7 +2843,7 @@ function MoneyView() {
                   <span className="flex min-w-0 items-center gap-2 text-[var(--ink)]"><Icon className="h-4 w-4 shrink-0 text-[var(--mute)]" aria-hidden="true" /><span className="min-w-0 break-words">{name}</span></span>
                   <span className="shrink-0 text-[var(--mute)]">{money(value)}</span>
                 </div>
-                <Bar percent={percentOf(value, totalOut)} label={name} color={areaOf("dinheiro").color} thin />
+                <Bar percent={percentOf(value, totalOut)} label={name} color={areaOf(state, "dinheiro").color} thin />
               </div>
             );
           })}
@@ -2620,7 +2857,7 @@ function MoneyView() {
             <div className="relative grid h-40 grid-cols-12 items-end gap-1.5">
               {saved.map((x) => (
                 <motion.div key={x.month} title={`${monthName(x.month)}: ${money(x.value)}`} className="min-h-0.5 rounded-sm" initial={{ height: 0 }} animate={{ height: `${(x.value / scale) * 100}%` }}
-                  style={{ backgroundColor: x.value >= goal && x.value > 0 ? areaOf("dinheiro").color : `color-mix(in srgb, ${areaOf("dinheiro").color} 35%, var(--card))` }} />
+                  style={{ backgroundColor: x.value >= goal && x.value > 0 ? areaOf(state, "dinheiro").color : `color-mix(in srgb, ${areaOf(state, "dinheiro").color} 35%, var(--card))` }} />
               ))}
               {goal > 0 && <div className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[var(--edge)]" style={{ bottom: `${(goal / scale) * 100}%` }} />}
             </div>
@@ -2717,7 +2954,7 @@ function HabitDialog({ habit, onClose }) {
   });
   return (
     <ItemDialog title={habit ? `Editar ${habit.name}` : "Novo card"} subtitle="Aparece em Hoje e conta na sua consistência a partir da criação."
-      item={habit ?? { name: "", icon: "Star", area: "disciplina", kind: "check", unit: "", target: 1, step: 1 }}
+      item={habit ?? { name: "", icon: "Star", area: areaIdOr(state, "disciplina"), kind: "check", unit: "", target: 1, step: 1 }}
       taken={allHabits(state).map((h) => h.label)} onSave={save} onDelete={habit && remove} deleteLabel="Excluir card" onClose={onClose}
       fields={(draft, change) => (
         <>
@@ -2794,7 +3031,7 @@ function SettingsView() {
   const [message, setMessage] = useState("");
   const [backup, setBackup] = useState(null);
   const fileInput = useRef(null);
-  const setTarget = (key) => (value) => update((s) => ({ ...s, targets: { ...s.targets, [key]: value } }));
+  const setTarget = (key) => (value) => update((s) => (key.startsWith("save") ? setSaving(s, { [key]: value }) : { ...s, targets: { ...s.targets, [key]: value } }));
   const replace = (next, note) => {
     setBackup(state);
     setMessage(note);
@@ -2944,12 +3181,12 @@ function AskDialog({ topic, onClose, sample }) {
       ? `Monte um plano de ação com 4 a 6 passos concretos e verificáveis, em ordem, para a meta "${goal.title}" (${goalSummary(state, goal, today)}). Distribua as datas entre ${today} e ${last}, com o primeiro passo nos próximos 3 dias, sem repetir nem colidir com a agenda.`
       : `Sugira de 3 a 6 tarefas novas, entre ${today} e ${last}, que não repitam nem colidam com a agenda.`;
     const list = await sample.json(prompt(
-      `${request} Responda só com um array JSON neste formato: [{"date":"${today}","time":"08:00","title":"texto curto","area":"robotizz"}]. Áreas permitidas: ${AREAS.map((a) => a.id).join(", ")}.`
+      `${request} Responda só com um array JSON neste formato: [{"date":"${today}","time":"08:00","title":"texto curto","area":"robotizz"}]. Áreas permitidas: ${state.areas.map((a) => `${a.id} (${a.name})`).join(", ")}.`
     ), { signal });
     const valid = (Array.isArray(list) ? list : []).filter((t) => isObject(t) && isDateKey(t.date) && t.date >= today && t.date <= last && text(t.title).trim())
       .slice(0, 8).map((t) => ({
         id: newId(), date: t.date, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : "", title: t.title.trim().slice(0, 120),
-        area: goal?.area ?? (AREAS.some((a) => a.id === t.area) ? t.area : "disciplina"), goal: goal?.id ?? "", done: false, chosen: true,
+        area: goal?.area ?? areaIdOr(state, t.area), goal: goal?.id ?? "", done: false, chosen: true,
       }));
     if (!valid.length) throw { code: "invalid_json" };
     setSuggestions(valid);
@@ -3000,7 +3237,7 @@ function AskDialog({ topic, onClose, sample }) {
             {suggestions.map((t) => (
               <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-[var(--wash)] px-4 py-2">
                 <input type="checkbox" checked={t.chosen} onChange={() => setSuggestions(suggestions.map((x) => (x.id === t.id ? { ...x, chosen: !x.chosen } : x)))} className="h-5 w-5 accent-[var(--ok)]" />
-                <span className="min-w-0"><span className="block break-words">{t.title}</span><span className="text-sm text-[var(--mute)]">{weekdayShort(t.date)}, {shortDate(t.date)} {t.time}, {areaOf(t.area).label}</span></span>
+                <span className="min-w-0"><span className="block break-words">{t.title}</span><span className="text-sm text-[var(--mute)]">{weekdayShort(t.date)}, {shortDate(t.date)} {t.time}, {areaOf(state, t.area).label}</span></span>
               </label>
             ))}
             <Button kind="main" className="mt-2" onClick={addSuggestions} disabled={!suggestions.some((t) => t.chosen)}>{topic.goal ? "Usar este plano" : "Adicionar à semana"}</Button>

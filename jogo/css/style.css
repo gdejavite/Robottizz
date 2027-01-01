@@ -33,9 +33,22 @@ svg.ic{width:1.25em;height:1.25em;vertical-align:-.25em}
 .linha{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:2px solid #ffffff22}
 .linha>.ic{width:52px;height:52px}.linha strong{display:block;font-size:19px;line-height:1.15}.linha small{font-size:14px;color:#cfe3d4}
 .linha button{background:var(--ipe);padding:4px 12px;min-width:92px}.linha button:disabled{background:#6f8a80}
-.linha.nao .ic{filter:brightness(0);opacity:.5}.linha.eq button{background:#7be08a}
-nav{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px}
-nav button{background:var(--tinta);color:#cfe3d4;border-color:var(--tinta);font-size:17px;padding:0 4px}nav .on{background:var(--ipe);color:var(--tinta)}
+.linha.nao .ic{filter:brightness(0);opacity:.5}.linha.eq [data-a],.linha.eq [data-e]{background:#7be08a}
+nav{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1.1fr;gap:4px}
+nav button{position:relative;background:var(--tinta);color:#cfe3d4;border-color:var(--tinta);font-size:13px;line-height:1.1;padding:6px 0 7px;display:grid;justify-items:center;gap:3px;white-space:nowrap}nav .ic{width:32px;height:32px}nav .on{background:var(--ipe);color:var(--tinta)}
+nav .novo::after{content:"!";position:absolute;top:-8px;right:-3px;width:22px;height:22px;border-radius:7px;background:var(--brasa);color:#fff;border:2px solid var(--tinta);font-size:15px;line-height:19px}
+.moedas span+span{margin-left:14px}
+#tesouros{display:flex;justify-content:center;gap:8px}
+.tile{position:relative;width:58px;height:58px;border:3px solid var(--tinta);border-radius:12px;background:#8a7461;display:grid;place-items:center;box-shadow:inset 0 0 0 3px #ffffff40}.tile .ic{width:38px;height:38px}.tile.raro{background:#3f9142}.tile.ouro{background:#d9930d}
+.tile b{position:absolute;right:3px;bottom:-4px;font:400 17px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:4px var(--tinta);paint-order:stroke fill}.tile.tem::after{content:"✓";position:absolute;right:-6px;top:-8px;width:21px;height:21px;border-radius:50%;background:#7be08a;color:var(--tinta);border:2px solid var(--tinta);font:900 13px/17px Nunito;text-align:center}
+.fase #bMapa{flex:1;background:none;border:0;color:inherit;font:inherit;padding:0}.fase span{display:block;line-height:1.3}.est svg{width:24px;height:24px;margin:0 1px}.est .falta{filter:grayscale(1) brightness(.35)}
+#abaCamp{justify-content:flex-end;pointer-events:none}#abaCamp>*{pointer-events:auto;height:56%;margin-bottom:0}
+.custo{display:grid;justify-items:start;font-size:15px;line-height:1.35}.linha button small{color:inherit}
+#mapaLista{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#mapaLista button{font-size:26px;padding:6px 2px 8px;color:#fff;-webkit-text-stroke:5px var(--tinta);paint-order:stroke fill;line-height:1.1}#mapaLista button:disabled{filter:grayscale(1) brightness(.5)}#mapaLista .est svg{width:20px;height:20px}#mapaLista small{display:block;font:700 13px/1.15 Nunito,sans-serif;-webkit-text-stroke:3px var(--tinta);height:2.3em}#mapaLista .sel{outline:4px solid var(--ipe)}
+#vidas{display:flex;gap:3px;margin-top:6px}#vidas .ic{width:26px;height:26px}#vidas .foi{filter:grayscale(1) brightness(.3);opacity:.75}#vidas .ic:nth-child(6){margin-left:5px}
+.bau{width:130px;height:112px;margin:-6px auto -2px;display:block;animation:bau .6s ease-out}.bauG{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;border:0!important;padding-top:10px!important}.bauG .tile{width:76px;height:76px;animation:pop .35s backwards}.bauG .tile .ic{width:54px;height:54px}
+@keyframes bau{0%{transform:scale(.3)}40%{transform:scale(1.15) rotate(-6deg)}60%{transform:rotate(6deg)}80%{transform:rotate(-3deg)}}@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.2)}}
 
 #hud{pointer-events:none;max-width:760px;margin:auto}#hud button{pointer-events:auto}
 .topo{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center}
@@ -62,4 +75,4 @@ nav button{background:var(--tinta);color:#cfe3d4;border-color:var(--tinta);font-
 #fimCorpo{display:grid;gap:4px;font-size:18px}#fimCorpo div{display:flex;justify-content:space-between;border-bottom:2px solid #ffffff22;padding:5px 0}
 #fimCorpo .premio{display:block;background:var(--ipe);color:var(--tinta);border:3px solid var(--tinta);border-radius:14px;padding:12px;margin-top:8px}.premio svg{width:56px;height:56px;display:block;margin:auto}
 @media(max-height:620px){h1{font-size:52px}h1 br{display:none}.grande{font-size:24px;padding:8px}}
-@media(prefers-reduced-motion:reduce){#bFuria.pronta{animation:none}}
+@media(prefers-reduced-motion:reduce){#bFuria.pronta,.bau,.bauG .tile{animation:none}}

@@ -18,6 +18,7 @@
     <div class="bolso"><span id="hMadeira"></span><span id="hMoeda"></span></div>
   </div>
   <div class="xp"><i id="xpBar"></i><b id="xpTxt"></b></div>
+  <div id="vidas" aria-label="Corações"></div>
   <div id="chefe" class="chefe" hidden><b id="chefeNome"></b><div><i id="chefeBar"></i></div></div>
   <div id="aviso" role="status"></div>
   <div id="slots"></div>
@@ -25,23 +26,27 @@
 </div>
 
 <main id="menu">
-  <header><div class="moedas" id="mMoedas"></div><button id="bSom" class="redondo" aria-label="Som"></button></header>
+  <header><div class="moedas"><span id="mMoedas"></span><span id="mToras"></span></div><button id="bSom" class="redondo" aria-label="Som"></button></header>
   <section id="abaJogar" class="aba">
     <h1>Giro da<br>Mata</h1>
     <div class="embaixo">
+      <div id="tesouros"></div>
       <div class="fase"><button id="bAnt" class="redondo" aria-label="Fase anterior">‹</button>
-        <div><strong id="faseNome"></strong><span id="faseSub"></span></div>
+        <button id="bMapa"><strong id="faseNome"></strong><span id="faseSub"></span><span id="faseEst"></span></button>
         <button id="bProx" class="redondo" aria-label="Próxima fase">›</button></div>
       <button id="bJogar" class="grande">Jogar</button>
       <button id="bInf" class="segundo"></button>
     </div>
   </section>
   <section id="abaForja" class="aba painel" hidden><h2>Melhorias</h2><p>Valem para sempre, em todas as partidas.</p><div id="listaMeta"></div></section>
+  <section id="abaBichos" class="aba painel" hidden><h2>Companheiros</h2><p id="txtBichos"></p><div id="listaBichos"></div></section>
+  <section id="abaCamp" class="aba" hidden><div class="painel"><h2>Acampamento</h2><p>Cada partida rende toras. O que você constrói aqui aparece e funciona na mata.</p><div id="listaCamp"></div></div></section>
   <section id="abaAmu" class="aba painel" hidden><h2>Amuletos</h2><p>Cada chefe derrotado dá um. Equipe até 3; repetidos sobem de nível.</p><div id="listaAmu"></div></section>
-  <nav><button data-aba="abaForja">Melhorias</button><button data-aba="abaJogar" class="on">Jogar</button><button data-aba="abaAmu">Amuletos</button></nav>
+  <nav></nav>
 </main>
 
 <div id="cartas" class="veu" hidden><h2 id="cartasTit">Subiu de nível</h2><div id="cartasLista"></div><button id="bTrocar" class="segundo"></button></div>
+<div id="mapa" class="veu" hidden><h2>Fases</h2><div id="mapaLista"></div><button id="bFecha" class="segundo">Voltar</button></div>
 <div id="pausa" class="veu" hidden><h2>Pausado</h2><button id="bVoltar" class="grande">Continuar</button><button id="bSom2" class="segundo"></button><button id="bSair" class="segundo">Sair da partida</button></div>
 <div id="fim" class="veu" hidden><h2 id="fimTit"></h2><div id="fimCorpo"></div><button id="bDeNovo" class="grande"></button><button id="bMenu" class="segundo">Menu</button></div>
 

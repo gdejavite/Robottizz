@@ -1,9 +1,9 @@
 'use strict';
 const tela = document.getElementById('tela'), X = tela.getContext('2d', { alpha: false });
-let nitidez = 2, W = 0, Hh = 0, S = 1, DPR = 1; const cam = { x: 0, y: 0 };
+let verCamp = false, nitidez = 2, W = 0, Hh = 0, S = 1, DPR = 1; const cam = { x: 0, y: 0 };
 const ARV = BIOMA.map(b => b.copa.map((c, i) => arvore(c, i))), IPE = ipe();
 const luz = (cor, r = 128) => { const a = document.createElement('canvas'); a.width = a.height = r * 2; const c = a.getContext('2d'), g = c.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, cor); g.addColorStop(1, cor.slice(0, 7) + '00'); c.fillStyle = g; c.fillRect(0, 0, r * 2, r * 2); return a; };
-const LUZF = luz('#ff8a2b66'), LUZG = luz('#ffe15a77'), LUZC = luz('#4fe0d066');
+const LUZF = luz('#ff8a2b66'), LUZG = luz('#ffe15a77'), LUZC = luz('#4fe0d066'), LUZR = luz('#ff3b4e88');
 const NOITE = BIOMA.map(b => { const a = document.createElement('canvas'); a.width = a.height = 256; const c = a.getContext('2d'), g = c.createRadialGradient(128, 128, 34, 128, 128, 128); g.addColorStop(0, b.noite + '00'); g.addColorStop(.55, b.noite + '77'); g.addColorStop(1, b.noite + 'f2'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return a; });
 function tamanho() {
   DPR = Math.min(nitidez, devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; tela.width = W * DPR; tela.height = Hh * DPR; S = Math.min(W / 540, Hh / 800);
@@ -13,8 +13,8 @@ addEventListener('resize', tamanho); tamanho();
 function txt(s, x, y, g, cor, lw = 5) { X.font = `${g}px "Lilita One",Nunito,sans-serif`; X.lineWidth = lw; X.strokeStyle = INK; X.lineJoin = 'round'; X.strokeText(s, x, y); X.fillStyle = cor; X.fillText(s, x, y); }
 function desenha(dt) {
   const p = G.p, B = BIOMA[G.bioma], k = G.vitrine ? 1 : Math.min(1, dt * 7);
-  const ax = G.vitrine ? 0 : p.x, ay = G.vitrine ? 45 : p.y - 10; cam.x += (ax - cam.x) * k; cam.y += (ay - cam.y) * k;
-  const z = S * (G.vitrine ? 1.15 : 1), tr = calmo ? 0 : G.tremor, sx = rnd(-tr, tr), sy = rnd(-tr, tr);
+  const ax = G.vitrine ? 0 : p.x, ay = G.vitrine ? (verCamp ? Hh / S * .2 - 15 : 75) : p.y - 10; cam.x += (ax - cam.x) * k; cam.y += (ay - cam.y) * k;
+  const z = S, tr = calmo ? 0 : G.tremor, sx = rnd(-tr, tr), sy = rnd(-tr, tr);
   X.setTransform(DPR, 0, 0, DPR, 0, 0); X.fillStyle = B.chao; X.fillRect(0, 0, W, Hh);
   X.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 + (-cam.x + sx) * z), DPR * (Hh / 2 + (-cam.y + sy) * z));
   const vw = W / z / 2 + 10, vh = Hh / z / 2 + 10, x0 = cam.x - vw, x1 = cam.x + vw, y0 = cam.y - vh, y1 = cam.y + vh;
@@ -32,12 +32,15 @@ function desenha(dt) {
   base(G.fog, CFG.fogueira, 'Fogueira', 64); base(G.oca, CFG.oca, 'Oca', 62);
   // luzes
   X.globalCompositeOperation = 'lighter'; const gl = (im, x, y, r) => X.drawImage(im, x - r, y - r, r * 2, r * 2);
-  const nv = G.vitrine ? 2 : G.fog.nv; if (nv) gl(LUZF, G.fog.x, G.fog.y - 15, 150 + nv * 26 + Math.sin(G.t * 8) * 6); gl(LUZF, p.x, p.y - 30, G.furiaT > 0 ? 230 : 130);
-  for (const i of G.itens) if (i.k === 'lam' && ve(i)) gl(LUZG, i.x, i.y, 62 + Math.sin(G.t * 5) * 6); for (const t of G.tiros) gl(t.meu ? LUZG : LUZC, t.x, t.y, 34);
+  const K = G.vitrine ? SAVE.camp : G.K, nv = G.vitrine ? 1 + (K.fogueira || 0) * .7 : G.fog.nv; if (nv) gl(LUZF, G.fog.x, G.fog.y - 15, 150 + nv * 26 + Math.sin(G.t * 8) * 6); gl(LUZF, p.x, p.y - 30, G.furiaT > 0 ? 230 : 130);
+  for (const i of G.itens) if (i.k === 'lam' && ve(i)) gl(LUZG, i.x, i.y, 62 + Math.sin(G.t * 5) * 6); else if (i.k === 'coracao' && ve(i)) gl(LUZR, i.x, i.y - 10, 95 + Math.sin(G.t * 6) * 12); for (const t of G.tiros) gl(t.meu ? LUZG : LUZC, t.x, t.y, 34);
   X.globalCompositeOperation = 'source-over';
   // tudo que tem altura, ordenado por y e intercalado com as árvores
   const L = []; const add = (y, f) => L.push({ y, f });
-  add(G.oca.y, () => por(X, SPR.oca, G.oca.x, G.oca.y)); add(G.fog.y, () => { por(X, SPR.lenha, G.fog.x, G.fog.y); if (nv) chama(X, G.fog.x, G.fog.y - 8, .75 + nv * .17, G.t); });
+  const predio = (s, x, y, n) => add(y, () => { X.save(); X.translate(x, y); const e = .8 + n * .07; X.scale(e, e); if (!G.vitrine && Math.abs(p.x - x) < 55 && p.y < y && y - p.y < SPR[s].oy * e) X.globalAlpha = .4; por(X, SPR[s]); X.restore(); if (n >= 3) bandeira(x + 26, y - SPR[s].oy * e * .55, n); });
+  predio('oca', G.oca.x, G.oca.y, 2 + (K.oca || 0) * .5); for (const s of ['torre', 'horta', 'toca']) { const [x, y] = LOTE[s]; if (K[s]) predio(s, x, y, K[s]); else if (G.vitrine && verCamp) lote(x, y, CAMP[s].nome); }
+  if (K.cerca) for (const q of ESTACAS) if (ve(q)) add(q.y, () => { X.save(); X.translate(q.x, q.y); const e = .75 + K.cerca * .08; X.scale(e, e); por(X, SPR.estaca); X.restore(); });
+  for (const b of G.comp) add(b.y, () => desBicho(b)); add(G.fog.y, () => { por(X, SPR.lenha, G.fog.x, G.fog.y); if (nv) chama(X, G.fog.x, G.fog.y - 8, .75 + nv * .17, G.t); });
   for (const i of G.itens) if (ve(i)) add(i.y, () => desItem(i));
   for (const e of G.ini) if (ve(e, 120)) { add(e.y, () => desIni(e)); if (e.seg) e.seg.forEach((q, n) => add(q.y - 1, () => { const r = 27 - n * 1.6; forma(X, circ(q.x, q.y - 22, r), n % 2 ? '#ff7a2b' : '#ffb03a', '#d8431a', -3, -5); })); }
   for (const q of G.zonas) if (q.k === 'fogo') add(q.y, () => chama(X, q.x, q.y, .75 * Math.min(1, (q.d - q.t) * 2, q.t * 6 + .2), G.t + q.x));
@@ -67,9 +70,11 @@ function desenha(dt) {
   for (const q of G.part) { X.globalAlpha = 1 - q.t / q.d; X.fillStyle = q.cor; X.beginPath(); X.arc(q.x, q.y - q.z, q.r, 0, 7); X.fill(); } X.globalAlpha = 1;
   for (const q of G.zonas) if (q.k === 'anel') { const f = q.t / q.d; X.globalAlpha = 1 - f; X.strokeStyle = q.cor; X.lineWidth = 14 * (1 - f) + 2; X.beginPath(); X.arc(q.x, q.y - 10, q.r * (.3 + .7 * Math.sqrt(f)), 0, 7); X.stroke(); } X.globalAlpha = 1;
   // noite
-  const nz = Math.max(vw, vh) * 1.5; X.drawImage(NOITE[G.bioma], cam.x - nz, cam.y - nz, nz * 2, nz * 2);
+  const nz = Math.max(vw, vh) * (G.F.escuro && !G.vitrine ? .8 : 1.5); if (G.F.escuro && !G.vitrine) { X.fillStyle = B.noite; const a = nz - 1; X.fillRect(x0 - 40, y0 - 40, vw * 2 + 80, cam.y - a - y0 + 40); X.fillRect(x0 - 40, cam.y + a, vw * 2 + 80, vh + 40); X.fillRect(x0 - 40, y0 - 40, cam.x - a - x0 + 40, vh * 2 + 80); X.fillRect(cam.x + a, y0 - 40, vw + 40, vh * 2 + 80); }
+  X.drawImage(NOITE[G.bioma], cam.x - nz, cam.y - nz, nz * 2, nz * 2);
   X.textAlign = 'center'; rotulo(G.fog, CFG.fogueira, 'Fogueira', 66); rotulo(G.oca, CFG.oca, 'Oca', 84); for (const q of G.txt) { X.globalAlpha = Math.min(1, (0.7 - q.t) * 4); txt(q.s, q.x, q.y - 40 * Math.sqrt(q.t), q.g * (q.t < .08 ? 1.35 : 1), q.cor); } X.globalAlpha = 1;
   if (!G.vitrine && p.vida > 0) { const w = 58, y = p.y + 13; X.fillStyle = INK; X.fillRect(p.x - w / 2 - 3, y - 3, w + 6, 13); X.fillStyle = '#5a2b25'; X.fillRect(p.x - w / 2, y, w, 7); X.fillStyle = p.vida / p.vidaMax < .3 ? '#ff4a33' : '#7be08a'; X.fillRect(p.x - w / 2, y, w * p.vida / p.vidaMax, 7); }
+  if (!G.vitrine && G.vidas <= 3 && G.itens.includes(G.cor) && !ve(G.cor, -30)) seta(G.cor, '#ff3b4e', x0, x1, y0, y1);
   if (G.chefe && !ve(G.chefe, -40)) seta(G.chefe, '#f0482b', x0, x1, y0, y1);
   else if (!G.vitrine && G.madeira >= (CFG.fogueira[G.fog.nv] ?? 1e9) - G.fog.pago && dist(p, G.fog) > 260) seta(G.fog, '#ffc928', x0, x1, y0, y1);
   if (joy.on) { X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = .4; X.fillStyle = INK; X.beginPath(); X.arc(joy.x, joy.y, 52, 0, 7); X.fill(); X.globalAlpha = .85; X.fillStyle = '#fff1d0'; X.beginPath(); X.arc(joy.x + IN.x * 42, joy.y + IN.y * 42, 23, 0, 7); X.fill(); X.globalAlpha = 1; }
@@ -83,7 +88,16 @@ function base(b, T, nome, r) {
 function rotulo(b, T, nome, y) { if (!G.vitrine) { const c = T[b.nv]; txt(c === undefined ? nome + ' no máximo' : `${nome} ${b.pago}/${c}`, b.x, b.y + y, 18, '#fff1d0'); } }
 function desItem(i) {
   if (i.k === 'voa') return por(X, SPR.madeira, i.x, i.y); const y = i.y - Math.abs(Math.sin(i.t * 4)) * 5;
+  if (i.k === 'coracao') { const e = 1 + Math.max(0, Math.sin(i.t * 6)) * .18; X.save(); X.translate(i.x, y - 8); X.scale(e, e); por(X, SPR.coracao); return X.restore(); }
   if (i.k === 'lam') { X.save(); X.translate(i.x, y - 14); X.rotate(-.9); X.scale(1.15, 1.15); por(X, lamSpr(i.el, i.v)); X.restore(); } else { if (i.k === 'xp' && i.v > 1) { X.save(); X.translate(i.x, y); X.scale(1.5, 1.5); por(X, SPR.xp); X.restore(); } else por(X, SPR[i.k], i.x, y - 4); }
+}
+function bandeira(x, y, n) { const o = Math.sin(G.t * 4 + x) * 3; forma(X, `M${x} ${y}L${x} ${y - 34}`, '#0000', null, 0, 0, 4); forma(X, `M${x} ${y - 34}C${x + 9} ${y - 38 + o} ${x + 14} ${y - 28 + o} ${x + 24} ${y - 33 + o}L${x + 22} ${y - 18 + o}C${x + 14} ${y - 15 + o} ${x + 8} ${y - 22} ${x} ${y - 18}Z`, n >= 5 ? '#ffc928' : '#f0482b', null, 0, 0, 3); }
+function lote(x, y, nome) { X.strokeStyle = '#fff1d099'; X.lineWidth = 3; X.setLineDash([10, 8]); X.beginPath(); X.ellipse(x, y - 8, 48, 30, 0, 0, 7); X.stroke(); X.setLineDash([]); forma(X, `M${x - 9} ${y - 8}L${x + 9} ${y - 8}M${x} ${y - 17}L${x} ${y + 1}`, '#0000', null, 0, 0, 5); }
+function desBicho(b) {
+  const q = b.and ? Math.sin(b.t * 16) : Math.sin(b.t * 3) * .3; X.save(); X.translate(b.x, b.y); X.fillStyle = '#0005'; X.beginPath(); X.ellipse(0, 0, 22, 7, 0, 0, 7); X.fill(); X.translate(0, -(b.z || 0));
+  if (b.modo === 'rola') { X.translate(0, -20); X.rotate(b.t * 22 * b.lado); por(X, SPR.bola); return X.restore(); }
+  X.scale(b.lado * .82, .82); if (b.k === 'arara') { por(X, SPR.arara); X.translate(-2, -16); X.scale(1, .35 + Math.sin(b.t * 14) * .75); por(X, SPR.asa); return X.restore(); }
+  X.translate(0, -Math.abs(q) * 4); X.rotate(q * .07 + (b.modo === 'salta' ? -.3 : 0)); por(X, SPR[b.k]); X.restore();
 }
 function desIni(e) {
   const s = SPR[e.tipo], f = e.fl > 0, q = Math.sin(e.t * (e.vel / 9)); X.save(); X.translate(e.x, e.y);

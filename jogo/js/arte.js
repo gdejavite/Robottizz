@@ -132,6 +132,73 @@ const SPR = {
   cura: sprite(40, 40, 20, 22, c => { forma(c, 'M-3-8C-4-14 2-17 5-16', '#0000', null, 0, 0, 4); forma(c, circ(-4, 0, 9), '#e2382f', '#9c1d1f', -2, -3, 3); forma(c, circ(6, 2, 8), '#e2382f', '#9c1d1f', -2, -3, 3); }, false),
 };
 
+Object.assign(SPR, {
+  // companheiros, virados para a direita
+  lobo: sprite(96, 92, 46, 80, c => {
+    forma(c, 'M-30-34C-46-34-48-20-44-12C-36-14-28-20-24-26Z', '#fff1d0', '#c9a878');
+    for (const x of [-22, -12, 10, 19]) forma(c, `M${x}-26L${x - 1} 0L${x + 7} 0L${x + 8}-26Z`, '#2c1d1a', null, 0, 0, 3);
+    forma(c, 'M-30-38C-28-48 14-50 24-44L26-24C10-18-20-18-28-24Z', '#d9642c', '#a3431c', -3, -5);
+    forma(c, 'M4-54L2-76L16-66L22-66L32-78L34-54Z', '#a3431c', null);
+    forma(c, 'M2-50C2-68 32-70 36-56L46-46C44-38 34-36 24-34C10-32 2-38 2-50Z', '#e5733a', '#b04d22', -3, -4);
+    forma(c, 'M22-36C26-44 38-46 46-46C44-38 34-34 22-36Z', '#fff1d0', null, 0, 0, 2.5); c.fillStyle = INK; c.beginPath(); c.arc(45, -47, 3.6, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(24, -52, 3, 4.2, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(24, -55, 2, 2);
+  }, false),
+  arara: sprite(90, 80, 42, 56, c => {
+    forma(c, 'M-14-8L-40 10L-34 14L-28 12L-24 18L-6 2Z', '#2f8fe0', '#1d62a8');
+    forma(c, 'M-18-14C-16-34 14-40 22-26C26-10 10 8-8 6C-16 4-20-4-18-14Z', '#e8391c', '#aa2312', -3, -4);
+    forma(c, 'M6-32C6-48 34-50 36-32C34-20 10-18 6-32Z', '#e8391c', '#aa2312', -2, -3);
+    forma(c, 'M18-38C24-42 34-38 33-30C28-26 18-28 18-38Z', '#fff1d0', null, 0, 0, 2.5);
+    forma(c, 'M32-38C44-38 46-26 38-20C38-26 34-28 31-28Z', '#33302e', null, 0, 0, 3); c.fillStyle = INK; c.beginPath(); c.arc(25, -34, 3, 0, 7); c.fill();
+  }, false),
+  asa: sprite(60, 60, 44, 34, c => { forma(c, 'M4 4C-4-22-24-30-40-28C-36-20-40-16-34-12C-34-4-26-2-24 4C-14 12 0 12 4 4Z', '#ffc928', '#2f8fe0', 8, -7); }, false),
+  tatu: sprite(90, 64, 44, 54, c => {
+    forma(c, 'M-28-12C-40-10-44-2-42 0C-34 0-26-2-22-6Z', '#c99a78', null, 0, 0, 3);
+    for (const x of [-18, 10]) forma(c, `M${x}-10L${x - 2} 1L${x + 9} 1L${x + 9}-10Z`, '#a87458', null, 0, 0, 3);
+    forma(c, 'M16-26C22-36 40-26 43-12C38-4 22-4 14-10Z', '#d9a988', '#ad7a5c', -2, -3); forma(c, 'M18-28L16-42L26-32Z', '#d9a988', null, 0, 0, 3);
+    forma(c, 'M-32-10C-36-52 24-54 24-10C10-4-20-4-32-10Z', '#b98560', '#85573c', -4, -6);
+    c.strokeStyle = INK; c.lineWidth = 2.5; for (const x of [-14, -3, 8]) { c.beginPath(); c.moveTo(x, -42); c.quadraticCurveTo(x + 7, -24, x, -8); c.stroke(); }
+    c.fillStyle = INK; c.beginPath(); c.arc(30, -18, 3, 0, 7); c.arc(43, -12, 3, 0, 7); c.fill();
+  }, false),
+  bola: sprite(60, 60, 30, 30, c => { forma(c, circ(0, 0, 22), '#b98560', '#85573c', -4, -5); c.strokeStyle = INK; c.lineWidth = 2.5; for (const x of [-10, 0, 10]) { c.beginPath(); c.moveTo(x, -20); c.quadraticCurveTo(x + 8, 0, x, 20); c.stroke(); } forma(c, 'M6 8C14 4 20 8 18 14C12 18 6 14 6 8Z', '#d9a988', null, 0, 0, 2.5); }, false),
+  onca: sprite(116, 92, 54, 80, c => {
+    forma(c, 'M-34-36C-54-38-54-58-46-62C-42-54-38-50-28-46Z', '#f0b040', '#b97a20');
+    for (const x of [-28, -16, 14, 25]) forma(c, `M${x}-24L${x - 1} 0L${x + 10} 0L${x + 10}-24Z`, '#e0a034', null, 0, 0, 3);
+    forma(c, 'M-36-36C-34-52 18-54 30-46L32-22C12-14-24-14-34-22Z', '#f6bd4e', '#c98a28', -3, -6);
+    forma(c, circ(12, -66, 7), '#c98a28', null); forma(c, circ(40, -66, 7), '#c98a28', null);
+    forma(c, 'M6-50C6-70 46-70 46-50C48-34 38-28 26-28C14-28 4-34 6-50Z', '#f6bd4e', '#c98a28', -3, -4);
+    forma(c, circ(30, -38, 10, 7), '#fff1d0', null, 0, 0, 2.5); forma(c, 'M26-42L34-42L30-37Z', INK, null, 0, 0, 1);
+    c.fillStyle = INK; for (const x of [18, 36]) { c.beginPath(); c.ellipse(x, -51, 3.2, 4.4, 0, 0, 7); c.fill(); }
+    c.strokeStyle = '#4a2a12'; c.lineWidth = 3; for (const [x, y] of [[-24, -38], [-12, -44], [-14, -30], [-2, -36], [-28, -27], [12, -62 + 22]]) { c.beginPath(); c.arc(x, y, 3.6, .4, 5.4); c.stroke(); } for (const x of [22, 27, 32]) { c.beginPath(); c.moveTo(x, -64); c.lineTo(x, -60); c.stroke(); }
+  }, false),
+  // acampamento
+  torre: sprite(110, 170, 55, 156, c => {
+    c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 0, 42, 11, 0, 0, 7); c.fill();
+    forma(c, 'M-34 2L-22-86L-14-86L-24 2ZM34 2L22-86L14-86L24 2Z', '#8a5f42', '#5e3d2c', -2, 0); forma(c, 'M-30-26L26-60L28-54L-28-20Z', '#a87450', null, 0, 0, 3); forma(c, 'M30-26L-26-60L-28-54L28-20Z', '#a87450', null, 0, 0, 3);
+    forma(c, 'M-36-92L36-92L36-82L-36-82Z', '#a87450', '#6e4630', 0, -4); forma(c, 'M-34-110L34-110L34-92L-34-92Z', '#8a5f42', '#5e3d2c', 0, -5); for (const x of [-20, 0, 20]) forma(c, `M${x}-110L${x}-92`, '#0000', null, 0, 0, 3);
+    forma(c, 'M-28-132L-28-110M28-132L28-110', '#0000', null, 0, 0, 6); forma(c, 'M-46-126C-30-136-14-150 0-154C14-150 30-136 46-126C30-120-30-120-46-126Z', '#dcae5c', '#a87632', -4, -5);
+  }, false),
+  horta: sprite(130, 90, 65, 66, c => {
+    forma(c, 'M-56-20C-30-30 30-30 56-20L58 6C30 16-30 16-58 6Z', '#5e3d2c', '#402819', -2, -4);
+    for (const [x, y] of [[-38, -12], [-12, -16], [14, -16], [40, -12], [-26, 2], [2, 2], [30, 2]]) { forma(c, `M${x} ${y}C${x - 14} ${y - 6} ${x - 12} ${y - 20} ${x - 4} ${y - 18}C${x} ${y - 28} ${x + 10} ${y - 22} ${x + 8} ${y - 14}C${x + 14} ${y - 8} ${x + 8} ${y} ${x} ${y}Z`, '#5fae47', '#387a33', -2, -3, 3); forma(c, circ(x + 2, y - 8, 4.5), '#e2382f', null, 0, 0, 2.5); }
+  }, false),
+  toca: sprite(130, 100, 65, 84, c => {
+    c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 58, 12, 0, 0, 7); c.fill();
+    forma(c, 'M-56 2C-60-26-44-40-34-42C-28-66 10-74 20-58C42-62 60-34 56 2C30 10-30 10-56 2Z', '#a9a59b', '#6c6a66', -6, -7); forma(c, 'M-24 5C-26-22-12-34 2-34C18-34 28-20 26 5Z', '#1d1512', null);
+    forma(c, 'M-40-44C-30-56-16-54-12-62C-4-56 6-62 14-58C6-48-4-52-10-44C-20-38-30-44-40-44Z', '#4fa84d', null, 0, 0, 3);
+    c.fillStyle = '#fff1d0'; for (const [x, y] of [[38, -16], [-42, -14]]) { c.beginPath(); c.ellipse(x, y, 5, 4, 0, 0, 7); c.fill(); for (const d of [-5, 0, 5]) { c.beginPath(); c.arc(x + d, y - 7, 2, 0, 7); c.fill(); } }
+  }, false),
+  estaca: sprite(44, 60, 22, 50, c => { forma(c, 'M-15 2L-15-26L-9-38L-3-26L-3 2Z', '#a87450', '#6e4630', -3, 0, 3); forma(c, 'M3 2L3-30L9-43L15-30L15 2Z', '#b9825b', '#7a4f36', -3, 0, 3); forma(c, 'M-18-16L18-19L18-13L-18-10Z', '#dcae5c', null, 0, 0, 2.5); }, false),
+  coracao: sprite(64, 64, 32, 40, c => { forma(c, 'M0 18C-34-4-28-30-10-26C-4-25 0-20 0-16C0-20 4-25 10-26C28-30 34-4 0 18Z', '#ff3b4e', '#b3152c', -4, -5); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-12, -15, 4, 6, .6, 0, 7); c.fill(); }, false),
+  bau: sprite(150, 130, 75, 112, c => {
+    forma(c, 'M-54-46L54-46L50 2L-50 2Z', '#8a4a9e', '#5d2c70', -5, -6); forma(c, 'M-56-46C-56-84-34-92 0-92C34-92 56-84 56-46Z', '#a65cbc', '#713a86', -6, -8);
+    for (const x of [-44, 30]) forma(c, `M${x}-88L${x + 14}-90L${x + 14} 2L${x} 2Z`, '#ffc928', '#d9930d', -3, 0); forma(c, 'M-60-52L60-52L60-38L-60-38Z', '#ffc928', '#d9930d', 0, -4); forma(c, 'M-12-58L12-58L12-28C4-22-4-22-12-28Z', '#ffe98a', '#d9930d', -3, -3); c.fillStyle = INK; c.beginPath(); c.arc(0, -44, 4, 0, 7); c.fill(); c.fillRect(-1.5, -44, 3, 10);
+  }, false),
+});
+SPR.fogueira = sprite(90, 90, 45, 72, c => { por(c, SPR.lenha); chama(c, 0, -8, 1, .4); }, false);
+// miniatura quadrada de qualquer sprite, para os menus
+const MINI = {}; const mini = n => MINI[n] || (MINI[n] = (() => { const s = SPR[n], k = 2 * 60 / Math.max(s.w, s.h), a = document.createElement('canvas'); a.width = a.height = 128; a.getContext('2d').drawImage(s.a, 64 - s.w * k / 2, 64 - s.h * k / 2, s.w * k, s.h * k); return a.toDataURL(); })());
+const mi = n => `<img class="ic" alt="" src="${mini(n)}">`;
+
 // lâmina apontando para a direita; cabo em x=-22
 function desLamina(c, el, t) {
   const E = ELEM[el], k = 1 + Math.min(t - 1, 6) * .07;
@@ -200,6 +267,10 @@ const ICONE = {
   cesto: P('M14 26C14 2 50 2 50 26', 'none', 6) + P('M6 26L58 26L50 58L14 58Z', '#dcae5c') + P('M10 40L54 40M24 27L26 57M40 27L38 57', 'none', 3),
   moeda: P('M6 32A26 26 0 1 1 58 32A26 26 0 1 1 6 32Z', '#ffd23f') + P('M18 36C22 22 40 20 46 30L52 26L50 40C40 44 28 44 18 36Z', '#e0559a', 3),
   madeira: P('M6 22L48 22L48 46L6 46Z', '#a06b45') + P('M40 34A8 12 0 1 1 56 34A8 12 0 1 1 40 34Z', '#edc08a'),
+  pata: P('M32 30C44 30 52 42 48 52C44 60 36 54 32 54C28 54 20 60 16 52C12 42 20 30 32 30Z', '#d9642c') + [[10, 28], [23, 14], [41, 14], [54, 28]].map(([x, y]) => P(`M${x - 6} ${y}a6 8 0 1 0 12 0a6 8 0 1 0-12 0Z`, '#d9642c', 3.5)).join(''),
+  tora: P('M6 34L40 34L40 54L6 54Z', '#a06b45') + P('M34 44A7 10 0 1 1 48 44A7 10 0 1 1 34 44Z', '#edc08a') + P('M14 12L48 12L48 32L14 32Z', '#a06b45') + P('M42 22A7 10 0 1 1 56 22A7 10 0 1 1 42 22Z', '#edc08a'),
+  estrela: P('M32 4L41 23L61 26L46 40L50 60L32 50L14 60L18 40L3 26L23 23Z', '#ffc928'),
+  cadeado: P('M18 30L18 18C18 2 46 2 46 18L46 30', 'none', 7) + P('M10 28L54 28L54 60L10 60Z', '#a9a59b'),
   som: P('M8 24L20 24L36 10L36 54L20 40L8 40Z', INK) + P('M44 22C50 28 50 36 44 42', 'none', 6),
   mudo: P('M8 24L20 24L36 10L36 54L20 40L8 40Z', INK) + P('M44 24L58 40M58 24L44 40', 'none', 6),
 };

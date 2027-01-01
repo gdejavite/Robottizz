@@ -14,7 +14,7 @@ Abra `jogo/index.html` no navegador para jogar. No PC: WASD ou setas, espaço = 
 | `js/ui.js` | Toque, teclado, menus e HUD |
 | `js/som.js` | Música e efeitos sintetizados |
 
-Exemplos: chefe mais fraco → `CHEFE.mapinguari.vida`; onda mais curta → `CFG.durOnda`; carta nova → uma linha em `CARTA`.
+Exemplos: mais corações → `CFG.vidas`; chefe mais fraco → `CHEFE.mapinguari.vida`; onda mais curta → `CFG.durOnda`; carta nova → uma linha em `CARTA`.
 
 ## Testes
 
@@ -24,5 +24,12 @@ node jogo/tests/bot.cjs 5 1 0.3           # bot joga 5x a fase 1 com habilidade 
 node jogo/tests/bot.cjs 1 - 1 /tmp/fotos  # só tira fotos das telas
 ```
 
-Rode o bot depois de mexer em `dados.js`. Referência atual (5 partidas cada, sem amuletos):
-fase 1 sem desviar 2/5, com pouca habilidade 5/5; fase 3 com pouca habilidade 2/5; fase 6 jogando bem 3/5.
+Rode o bot depois de mexer em `dados.js`. Ele supõe um progresso plausível em cada fase (`METAS` em `bot.cjs`).
+Alvo: fase 1 vence até quem não desvia, gastando corações; fase 3 custa 0 a 3 corações; da 6 em diante é preciso desviar ou evoluir.
+
+## Sistemas
+
+- **Corações**: 5 por partida (`CFG.vidas`), cada um revive com 60% da vida. Mais um fica escondido na mata, máximo 6.
+- **Fases**: 12 em `FASES`, cada uma com regra e dois tesouros; 6 ondas e chefe. Estrelas pelos corações perdidos.
+- **Companheiros**: `BICHO`; evoluem com pegadas (baú) e moedas. IA em `iaBicho`.
+- **Acampamento**: `CAMP`; pago com toras e moedas, age em `acampa`.

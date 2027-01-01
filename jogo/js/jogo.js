@@ -18,38 +18,49 @@ const BORDA = { borda: 1, sh: 0 };
 function novoJogo({ fase = 1, inf = false, vitrine = false } = {}) {
   const m = SAVE.meta, H = CFG.heroi;
   const col = 1 + (m.colheita || 0) * .08;
+  const F = inf ? {} : FASES[(fase - 1) % FASES.length], K = { ...SAVE.camp };
   const vidaMax = H.vida + (m.vida || 0) * 8 + amu('cuia');
   G = {
-    fase, inf, vitrine, t: 0, estado: 'joga', bioma: (fase - 1) % BIOMA.length, arv: new Array(N * N),
+    fase, inf, vitrine, t: 0, estado: 'joga', bioma: F.b || 0, F, K, vidas: CFG.vidas, perdidos: 0, seq: [...(F.seq || [])], comp: [], tTorre: 0, tHorta: 12, tBrasa: 4, toras: 0, arv: new Array(N * N),
     onda: 0, tOnda: 0, aSpawn: 0, chefe: null, ini: [], tiros: [], itens: [], part: [], txt: [], raios: [], zonas: [], tocos: [],
-    madeira: 0, moedas: 0, mortes: 0, arvores: 0, nivel: 1, xp: 0, filaCartas: 0, cartas: {}, trocas: 1,
-    fog: { x: 0, y: 30, nv: 0, pago: 0, tiro: 0 }, oca: { x: 0, y: -125, nv: 0, pago: 0 }, tDep: 0,
+    madeira: 0, moedas: 0, mortes: 0, arvores: 0, nivel: 1, xp: 0, filaCartas: 0, cartas: {}, trocas: 1 + (K.oca || 0),
+    fog: { x: 0, y: 30, nv: K.fogueira >= 2 ? 1 : 0, pago: 0, tiro: 0 }, oca: { x: 0, y: -125, nv: 0, pago: 0 }, tDep: 0,
     tremor: 0, parada: 0, furia: 0, furiaT: 0,
-    mMad: col * (1 + amu('cesto') / 100), mMoe: col * (1 + amu('moeda') / 100),
+    mMad: (F.madeira || 1) * col * (1 + amu('cesto') / 100), mMoe: col * (1 + amu('moeda') / 100),
     p: {
       x: 0, y: 95, vx: 0, vy: 0, lado: 1, and: false, vida: vidaMax, vidaMax, vel: H.vel * (1 + amu('pena') / 100), raio: H.raio, giro: H.giro * (1 + (m.giro || 0) * .03),
-      dano: (1 + (m.forca || 0) * .06) * (1 + amu('figa') / 100), ima: H.ima, regen: 0, crit: .05 + amu('dente') / 100, lume: 0, lumeT: 0, slots: H.slots, rebate: 1, inv: 0, dor: 0, ang: 0, renasce: amu('fita'),
+      dano: (1 + (m.forca || 0) * .06) * (1 + amu('figa') / 100), ima: H.ima, regen: 0, crit: .05 + amu('dente') / 100, lume: 0, lumeT: 0, slots: H.slots, rebate: 1, inv: 0, dor: 0, ang: 0, laco: 1,
       lam: Array.from({ length: CFG.laminasIniciais(fase) }, () => ({ el: 'aco', t: 1 })),
     },
   };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const r = Math.hypot(i - MEIO + .5, (j - MEIO + .5) * .9);
     if (r < CFG.clareira || (r > 7 && Math.random() < .07)) continue;
-    const ip = r > CFG.clareira + 1 && Math.random() < .022, v = (ip ? 90 : 17) * Math.pow(1.18, fase - 1);
+    const ip = r > CFG.clareira + 1 && Math.random() < .022 * (F.ipes || 1), v = (ip ? 90 : 17) * Math.pow(1.18, fase - 1);
     G.arv[j * N + i] = { vida: v, max: v, k: ip ? 9 : Math.random() * 3 | 0, sh: 0 };
   }
-  if (!vitrine) proxOnda();
+  G.comp = SAVE.comp.filter(k => SAVE.bichos[k]).slice(0, K.toca >= 3 ? 2 : 1).map((k, i) => ({ k, nv: SAVE.bichos[k].n, x: i ? -70 : 72, y: 118, z: 0, lado: i ? 1 : -1, cd: .5 + i * .4, modo: 'segue', t: i, i }));
+  if (!vitrine) { poeCoracao(); if (K.oca >= 3) G.filaCartas = 1; proxOnda(); }
 }
-const ciclo = () => G.inf ? Math.floor((G.onda - 1) / (CFG.ondas + 1)) * 1.9 : G.fase - 1;
+// um coração extra fica num vão no meio da mata
+function poeCoracao() {
+  const a = rnd(6.283), r = rnd(10.5, 13.5), i = Math.round(MEIO + Math.cos(a) * r), j = Math.round(MEIO + Math.sin(a) * r), q = arvPos(i, j);
+  for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) { const n = (j + y) * N + i + x; if (x || y) G.arv[n] = G.arv[n] || { vida: 20, max: 20, k: 0, sh: 0 }; else G.arv[n] = undefined; }
+  G.cor = { k: 'coracao', x: q.x, y: q.y, v: 1, vx: 0, vy: 0, t: 0 }; G.itens.push(G.cor);
+}
+function nasceChefe(id) {
+  const D = CHEFE[id], v = D.vida * Math.pow(1.66, ciclo()) * (G.F.seq ? .6 : 1), s = pontoSpawn(300);
+  G.chefe = { ...D, id, tipo: id, chefe: 1, x: s.x, y: s.y, vida: v, max: v, dano: D.dano * CFG.escalaDano(3, ciclo()), cd: [], t: 0, fl: 0, modo: 'anda', mt: 2, ang: 0, rastro: [], kx: 0, ky: 0 };
+  G.ini.push(G.chefe); EV.push({ k: 'chefe', nome: D.nome });
+}
+const ciclo = () => G.inf ? Math.floor((G.onda - 1) / (CFG.ondas + 1)) * 2.6 : Math.min(G.fase - 1, 5) * .9 + Math.max(0, G.fase - 6) * .45;
 const ondaLocal = () => (G.onda - 1) % (CFG.ondas + 1) + 1;
 const ehChefe = () => ondaLocal() > CFG.ondas;
 
 function proxOnda() {
   G.onda++; G.tOnda = 0; G.aSpawn = 0;
   if (ehChefe()) {
-    const id = BIOMA[G.inf ? (Math.floor(G.onda / 6) - 1) % 3 : G.bioma].chefe, D = CHEFE[id], v = D.vida * Math.pow(1.55, ciclo()), s = pontoSpawn(300);
-    G.chefe = { ...D, id, tipo: id, chefe: 1, x: s.x, y: s.y, vida: v, max: v, dano: D.dano * CFG.escalaDano(3, ciclo()), cd: [], t: 0, fl: 0, modo: 'anda', mt: 2, ang: 0, rastro: [], kx: 0, ky: 0 };
-    G.ini.push(G.chefe); EV.push({ k: 'chefe', nome: D.nome });
+    nasceChefe(G.inf ? Object.keys(CHEFE)[(Math.floor(G.onda / (CFG.ondas + 1)) - 1) % 3] : G.F.chefe);
   } else EV.push({ k: 'onda', n: G.onda });
 }
 function pontoSpawn(r) {
@@ -57,8 +68,8 @@ function pontoSpawn(r) {
   return { x: lim(G.p.x + Math.cos(a) * r), y: lim(G.p.y + Math.sin(a) * r) };
 }
 function spawn(tipo, x, y) {
-  const D = INIMIGO[tipo], e = ciclo(), elite = ondaLocal() > 2 && Math.random() < .03, v = D.vida * CFG.escalaVida(ondaLocal(), e) * (elite ? 5 : 1);
-  G.ini.push({ ...D, tipo, x, y, vida: v, max: v, dano: D.dano * CFG.escalaDano(ondaLocal(), e), elite, raio: D.raio * (elite ? 1.4 : 1), cd: [], t: rnd(9), fl: 0, modo: 'anda', mt: rnd(1, 3), kx: 0, ky: 0, burn: 0, slow: 0, lado: 1 });
+  const D = INIMIGO[tipo], e = ciclo(), elite = ondaLocal() > 2 && Math.random() < .03 * (G.F.elite || 1), v = D.vida * CFG.escalaVida(ondaLocal(), e) * (elite ? 5 : 1);
+  G.ini.push({ ...D, vel: D.vel * (G.F.vel || 1), tipo, x, y, vida: v, max: v, dano: D.dano * CFG.escalaDano(ondaLocal(), e), elite, raio: D.raio * (elite ? 1.4 : 1), cd: [], t: rnd(9), fl: 0, modo: 'anda', mt: rnd(1, 3), kx: 0, ky: 0, burn: 0, slow: 0, lado: 1 });
 }
 
 // ---------- lâminas ----------
@@ -96,11 +107,12 @@ function mata(e) {
   e.morto = 1; G.mortes++; SOM.toca('morte'); fura(e.chefe ? 0 : 2.2);
   part(e.x, e.y, e.chefe ? '#ffc928' : '#efe2bd', e.chefe ? 60 : 9, e.chefe ? 320 : 140, e.chefe ? 9 : 6);
   if (e.chefe) {
-    G.chefe = null; G.tremor = 18; G.parada = .15; SOM.toca('estrondo'); aneis(e.x, e.y, '#ffc928', 260); EV.push({ k: 'chefeMorto' });
+    G.chefe = null; const mais = G.seq.shift(); G.tremor = 18; G.parada = .15; SOM.toca('estrondo'); aneis(e.x, e.y, '#ffc928', 260); EV.push({ k: 'chefeMorto', mais });
     for (let i = 0; i < 14; i++) item('moeda', e.x, e.y, 2 + G.fase);
     G.zonas = G.zonas.filter(z => z.k === 'anel'); G.tiros = G.tiros.filter(t => t.meu);
+    if (mais) { nasceChefe(mais); return; }
     if (!G.inf) { G.estado = 'vencendo'; G.tFim = 2; for (const o of G.ini) if (!o.chefe) { o.morto = 1; part(o.x, o.y, '#efe2bd', 6); } }
-    else { ganhaLamina(escolhe(Object.keys(ELEM)), 2); G.p.vida = Math.min(G.p.vidaMax, G.p.vida + G.p.vidaMax * .4); proxOnda(); }
+    else { ganhaLamina(escolhe(Object.keys(ELEM)), 2); G.p.vida = Math.min(G.p.vidaMax, G.p.vida + G.p.vidaMax * .4); if (!G.itens.includes(G.cor)) poeCoracao(); proxOnda(); }
     return;
   }
   for (let v = e.xp * (e.elite ? 4 : 1); v > 0;) { const q = v >= 5 ? 5 : 1; item('xp', e.x, e.y, q); v -= q; }
@@ -113,7 +125,7 @@ function danoHeroi(d) {
   d *= 1 - amu('boi') / 100; if (G.furiaT > 0) d *= .5;
   p.vida -= d; p.inv = .5; p.dor = .15; G.tremor = Math.max(G.tremor, 7); SOM.toca('dor'); texto(p.x, p.y - 60, '-' + Math.round(d), '#ff6b57', 21); fura(3);
   if (p.vida <= 0) {
-    if (p.renasce) { p.vida = p.vidaMax * p.renasce / 100; p.renasce = 0; p.inv = 2.5; aneis(p.x, p.y, '#ff5db1', 240); EV.push({ k: 'renasceu' }); for (const e of G.ini) if (dist(e, p) < 240) { const a = Math.atan2(e.y - p.y, e.x - p.x); e.kx = Math.cos(a) * 500; e.ky = Math.sin(a) * 500; } }
+    if (G.vidas > 0) { G.vidas--; G.perdidos++; p.vida = p.vidaMax * Math.min(1, CFG.renasceCom + amu('fita') / 100); p.inv = 2.5; G.parada = .35; G.furia = Math.min(100, G.furia + 40); G.tiros = G.tiros.filter(t => t.meu); aneis(p.x, p.y, '#ff3b4e', 260); part(p.x, p.y, '#ff3b4e', 30, 260, 8); SOM.toca('furia'); EV.push({ k: 'renasceu' }); for (const e of G.ini) if (!e.chefe && dist(e, p) < 260) { const a = Math.atan2(e.y - p.y, e.x - p.x); e.kx = Math.cos(a) * 500; e.ky = Math.sin(a) * 500; } }
     else { p.vida = 0; G.estado = 'perdendo'; G.tFim = 1.3; part(p.x, p.y, '#f0482b', 40, 240, 8); SOM.toca('fim'); }
   }
 }
@@ -141,14 +153,14 @@ function cortaArv(i, j, d) {
   SOM.toca('queda'); fura(.9); G.tremor = Math.max(G.tremor, 2.5);
   part(q.x, q.y - 60, a.k === 9 ? '#ffc928' : BIOMA[G.bioma].copa[a.k], 10, 170, 9);
   if (a.k === 9) { item('lam', q.x, q.y, 1, { el: escolhe(Object.keys(ELEM)) }); for (let k = 0; k < 4; k++) item('moeda', q.x, q.y); EV.push({ k: 'ipe' }); }
-  let w = G.mMad * (a.k === 9 ? 5 : 1.25); w = Math.floor(w) + (Math.random() < w % 1 ? 1 : 0); for (let k = 0; k < Math.min(w, 8); k++) item('madeira', q.x, q.y);
+  let w = G.mMad * (a.k === 9 ? 5 : 1.25); w = Math.floor(w) + (Math.random() < w % 1 ? 1 : 0); G.toras += w; for (let k = 0; k < Math.min(w, 8); k++) item('madeira', q.x, q.y);
 }
 
 // ---------- cartas ----------
 function sorteiaCartas() {
   const P = []; const els = Object.keys(ELEM).sort(() => Math.random() - .5), t = 1 + Math.min(2, Math.floor(G.nivel / 9));
   P.push({ id: 'L' + els[0], el: els[0], t, nome: ELEM[els[0]].nome + (t > 1 ? ' nível ' + t : ''), txt: ELEM[els[0]].txt });
-  const ids = Object.keys(CARTA).filter(k => (G.cartas[k] || 0) < CARTA[k].max && (!CARTA[k].rara || Math.random() < .45)).sort(() => Math.random() - .5);
+  const ids = Object.keys(CARTA).filter(k => (G.cartas[k] || 0) < CARTA[k].max && (!CARTA[k].rara || Math.random() < .45) && (k !== 'laco' || G.comp.length)).sort(() => Math.random() - .5);
   for (const k of ids.slice(0, 2)) P.push({ id: k, ...CARTA[k] });
   return P;
 }
@@ -158,7 +170,7 @@ function usaCarta(c) { if (c.el) ganhaLamina(c.el, c.t); else { G.cartas[c.id] =
 function passo(dt) {
   if (G.parada > 0) { G.parada -= dt; return; }
   G.t += dt; const p = G.p; G.tremor = Math.max(0, G.tremor - dt * 30);
-  if (G.vitrine) { p.ang += p.giro * dt * .7; return; }
+  if (G.vitrine) { for (const b of G.comp) { b.t += dt; if (b.k === 'arara') b.z = 50 + Math.sin(b.t * 4) * 6; } p.ang += p.giro * dt * .7; return; }
   if (G.estado !== 'joga') { G.tFim -= dt; if (G.tFim <= 0 && G.estado !== 'fim') { const v = G.estado === 'vencendo'; G.estado = 'fim'; EV.push({ k: 'fim', venceu: v }); } }
   // herói
   const vivo = p.vida > 0; let m = Math.hypot(IN.x, IN.y); const k = m > 1 ? 1 / m : 1; p.and = vivo && m > .12;
@@ -184,7 +196,7 @@ function passo(dt) {
   });
   // vaga-lumes
   if (p.lume && vivo && (p.lumeT -= dt) <= 0) { const e = maisPerto(p, 330); if (e) { p.lumeT = 1.1 / p.lume; const a = p.ang * .5; tiro(p.x + Math.cos(a) * 40, p.y - 40, e, 430, 9 * p.dano * (1 + G.nivel * .09), 1, '#eaff6b'); } }
-  bases(dt, vivo);
+  bases(dt, vivo); acampa(dt); for (const b of G.comp) iaBicho(b, dt);
   ondas(dt);
   for (const e of G.ini) if (!e.morto) iaInimigo(e, dt);
   separa();
@@ -193,7 +205,7 @@ function passo(dt) {
   // itens
   for (const i of G.itens) {
     i.t += dt; i.x += i.vx * dt; i.y += i.vy * dt; i.vx *= 1 - 5 * dt; i.vy *= 1 - 5 * dt; if (!vivo || i.t < .3) continue;
-    const d = dist(i, p); if (i.puxa || d < p.ima || G.estado === 'vencendo') { i.puxa = 1; const v = 260 + i.t * 260; i.x += (p.x - i.x) / (d || 1) * Math.min(d, v * dt); i.y += (p.y - i.y) / (d || 1) * Math.min(d, v * dt); }
+    const d = dist(i, p); if (i.puxa || d < (i.k === 'coracao' ? 60 : p.ima) || G.estado === 'vencendo') { i.puxa = 1; const v = 260 + i.t * 260; i.x += (p.x - i.x) / (d || 1) * Math.min(d, v * dt); i.y += (p.y - i.y) / (d || 1) * Math.min(d, v * dt); }
     if (d < 20) { i.fim = 1; pega(i); }
   }
   if (G.itens.length > 350) { const q = G.itens.find(i => i.k === 'xp' && !i.puxa); if (q) { q.fim = 1; const o = G.itens.find(i => i.k === 'xp' && i !== q); if (o) o.v += q.v; } }
@@ -210,6 +222,7 @@ function pega(i) {
   else if (i.k === 'madeira') { G.madeira++; SOM.toca('xp'); }
   else if (i.k === 'moeda') { G.moedas += i.v * G.mMoe; SOM.toca('moeda'); }
   else if (i.k === 'cura') { const c = p.vidaMax * .25; p.vida = Math.min(p.vidaMax, p.vida + c); texto(p.x, p.y - 60, '+' + Math.round(c), '#7be08a', 22); SOM.toca('nivel'); }
+  else if (i.k === 'coracao') { G.vidas = Math.min(CFG.vidasMax, G.vidas + 1); p.vida = p.vidaMax; aneis(p.x, p.y, '#ff3b4e', 200); SOM.toca('vitoria'); EV.push({ k: 'coracao' }); }
   else if (i.k === 'lam') { ganhaLamina(i.el, i.v); SOM.toca('nivel'); }
 }
 function bases(dt, vivo) {
@@ -222,15 +235,15 @@ function bases(dt, vivo) {
   }
   for (const i of G.itens) if (i.fimT && i.t > i.fimT) i.fim = 1;
   if (f.nv) {
-    if (vivo && dist(p, f) < 120 + f.nv * 12) p.vida = Math.min(p.vidaMax, p.vida + (1.5 + f.nv) * dt);
+    if (vivo && dist(p, f) < 120 + f.nv * 12) p.vida = Math.min(p.vidaMax, p.vida + (1.5 + f.nv + (G.K.fogueira || 0)) * dt);
     if (f.nv > 1 && (f.tiro -= dt) <= 0) { const e = maisPerto(f, 300); if (e) { f.tiro = 1.3 / (f.nv - 1); tiro(f.x, f.y - 40, e, 360, 16 * f.nv * p.dano * (1 + ciclo() * .3), 1, '#ff8a2b'); } }
   }
 }
 function ondas(dt) {
   if (G.estado !== 'joga') return; G.tOnda += dt; const w = ondaLocal(), c = ciclo(), ch = ehChefe();
-  const qtd = ch ? 14 : CFG.porOnda(w, c); G.aSpawn += dt * qtd / CFG.durOnda * (G.tOnda < 2 ? .4 : 1.07);
+  const qtd = (ch ? 14 : CFG.porOnda(w, c)) * (G.F.qtd || 1); G.aSpawn += dt * qtd / CFG.durOnda * (G.tOnda < 2 ? .4 : 1.07);
   const tipos = Object.keys(INIMIGO).filter(k => INIMIGO[k].min <= w + Math.min(2, Math.floor(c)));
-  while (G.aSpawn >= 1) { G.aSpawn--; if (G.ini.length >= CFG.maxInimigos) continue; let t = escolhe(tipos); if (t === 'jacare' && Math.random() < .6) t = 'seco'; const s = pontoSpawn(rnd(390, 470)); spawn(t, s.x, s.y); }
+  while (G.aSpawn >= 1) { G.aSpawn--; if (G.ini.length >= CFG.maxInimigos) continue; let t = G.F.tipo && Math.random() < .45 ? G.F.tipo : escolhe(tipos); if (t === 'jacare' && G.F.tipo !== t && Math.random() < .6) t = 'seco'; const s = pontoSpawn(rnd(390, 470)); spawn(t, s.x, s.y); }
   if (!ch && G.tOnda >= CFG.durOnda) proxOnda();
 }
 function separa() {
@@ -241,7 +254,7 @@ function iaInimigo(e, dt) {
   if (e.burn > 0) { const a = Math.ceil(e.burn * 2); e.burn -= dt; if (Math.ceil(e.burn * 2) < a) fere(e, e.bd * .5, '#ff8a2b', 1); if (e.morto) return; }
   if (e.slow > 0) e.slow -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1; if (e.modo !== 'corre') e.lado = dx > 0 ? 1 : -1;
-  let v = e.vel * (e.slow > 0 ? (e.chefe ? .75 : .5) : 1), ux = dx / d, uy = dy / d;
+  let v = e.vel * (e.slow > 0 ? (e.chefe ? .75 : .5) : 1) * (e.preso > G.t ? .4 : 1), ux = dx / d, uy = dy / d;
   if (e.chefe) return iaChefe(e, dt, v, ux, uy, d);
   if (e.atira) { if (d < 210) v *= d < 150 ? -.6 : 0; if (e.mt <= 0 && d < 330) { e.mt = 2.6; tiro(e.x, e.y - 20, { x: p.x, y: p.y - 5, raio: 12 }, 175, e.dano, 0, '#4fe0d0'); } }
   if (e.investe) {
@@ -276,4 +289,39 @@ function iaChefe(e, dt, v, ux, uy, d) {
   }
   const L = (MEIO - 1.5) * C; e.x = Math.max(-L, Math.min(L, e.x + ux * v * dt)); e.y = Math.max(-L, Math.min(L, e.y + uy * v * dt));
   if (!(e.z > 30) && dist(e, p) < e.raio + 14) danoHeroi(e.dano);
+}
+
+// ---------- acampamento dentro da partida ----------
+const LOTE = { torre: [-168, -75], horta: [168, -70], toca: [165, 85], fogueira: [0, 30], oca: [0, -125] };
+const ESTACAS = Array.from({ length: 32 }, (_, i) => (i + .5) * 6.283 / 32).filter(a => Math.abs(Math.sin(a * 2)) > .3).map(a => ({ x: Math.cos(a) * 232, y: -8 + Math.sin(a) * 222 }));
+const fCiclo = () => 1 + ciclo() * .35;
+function acampa(dt) {
+  const K = G.K, p = G.p; if (G.estado !== 'joga') return;
+  if (K.torre && (G.tTorre -= dt) <= 0) { const o = { x: LOTE.torre[0], y: LOTE.torre[1] }, e = maisPerto(o, 380); if (e) { G.tTorre = 1; tiro(o.x, o.y - 110, e, 520, 12 * K.torre * p.dano * fCiclo(), 1, '#fff1d0'); } }
+  if (K.horta && (G.tHorta -= dt) <= 0) { G.tHorta = 34 - K.horta * 4; if (G.itens.filter(i => i.k === 'cura').length < 4) item('cura', LOTE.horta[0], LOTE.horta[1] + 25); }
+  if (K.cerca) for (const e of G.ini) if (!e.morto && !e.chefe) { const r = Math.hypot(e.x / 232, (e.y + 8) / 222); if (r > .9 && r < 1.1) { e.preso = G.t + .1; if ((e.tc || 0) < G.t) { e.tc = G.t + .5; fere(e, 8 * K.cerca * p.dano * fCiclo(), '#dcae5c', 1); } } }
+  if (G.F.brasas && (G.tBrasa -= dt) <= 0) { G.tBrasa = ehChefe() ? 3.2 : 2; G.zonas.push({ k: 'impacto', x: p.x + rnd(-130, 130), y: p.y + rnd(-130, 130), r: 62, t: 0, d: 1.15, dano: 12 * CFG.escalaDano(3, ciclo()) }); }
+}
+
+// ---------- companheiros ----------
+function iaBicho(b, dt) {
+  const p = G.p, B = BICHO[b.k]; b.t += dt; b.cd -= dt; b.and = false;
+  const d = B.dano * danoBicho(b.nv) * (1 + (G.K.toca || 0) * .15) * p.dano * p.laco * (1 + (G.nivel - 1) * .1);
+  const anda = (x, y, v) => { const q = Math.hypot(x - b.x, y - b.y) || 1, m = Math.min(q, v * dt); b.x += (x - b.x) / q * m; b.y += (y - b.y) / q * m; if (q > 6) { b.and = true; if (Math.abs(x - b.x) > 4) b.lado = x > b.x ? 1 : -1; } return q; };
+  const a = b.i * 2.4 + 2.5, cx = p.x + Math.cos(a) * 62, cy = p.y + Math.sin(a) * 40, perto = dist(b, p) < 420;
+  if (!perto) { b.modo = 'segue'; anda(cx, cy, 700); return; }
+  const acerta = (e, v, k = 0) => { const n = Math.atan2(e.y - b.y, e.x - b.x); if (!e.chefe) { e.kx = Math.cos(n) * k; e.ky = Math.sin(n) * k; } SOM.toca('golpe'); fere(e, v, '#ffd9a0'); };
+  if (b.k === 'lobo') {
+    const e = maisPerto(p, 270); if (!e) { anda(cx, cy, 300); return; }
+    if (anda(e.x - b.lado * e.raio, e.y + 2, 340) < e.raio + 14 && b.cd <= 0) { b.cd = .5; b.bote = .15; e.slow = Math.max(e.slow || 0, .7); acerta(e, d, 60); }
+  } else if (b.k === 'arara') {
+    b.z = 52 + Math.sin(b.t * 5) * 6; anda(p.x + Math.sin(b.t * .9) * 75, p.y + Math.cos(b.t * .7) * 30, 260);
+    if (b.cd <= 0) { const L = G.ini.filter(e => !e.morto && dist(e, p) < 340).sort((x, y) => dist(x, p) - dist(y, p)).slice(0, 2); if (L.length) { b.cd = .85; for (const e of L) tiro(b.x, b.y - b.z, e, 480, d, 1, '#ffc928'); } }
+  } else if (b.k === 'tatu') {
+    if (b.modo === 'rola') { b.x += b.ux * 620 * dt; b.y += b.uy * 620 * dt; b.and = true; const i = cel(b.x), j = cel(b.y); if (arv(i, j)) cortaArv(i, j, d * 2); for (const e of G.ini) if (!e.morto && !b.ja.has(e) && dist(e, b) < e.raio + 26) { b.ja.add(e); acerta(e, d, 380); } if ((b.dur -= dt) <= 0) { b.modo = 'segue'; b.cd = 1.7; } return; }
+    anda(cx, cy, 280); const e = maisPerto(b, 290); if (e && b.cd <= 0) { const q = dist(e, b) || 1; b.modo = 'rola'; b.dur = .62; b.ux = (e.x - b.x) / q; b.uy = (e.y - b.y) / q; b.lado = b.ux > 0 ? 1 : -1; b.ja = new Set(); }
+  } else {
+    if (b.modo === 'salta') { b.dur += dt / .32; const k = Math.min(1, b.dur); b.x = b.ox + (b.ax - b.ox) * k; b.y = b.oy + (b.ay - b.oy) * k; b.z = Math.sin(k * 3.1416) * 60; if (k >= 1) { b.z = 0; b.modo = 'segue'; b.cd = 1.25; aneis(b.x, b.y, '#f6bd4e', 78); part(b.x, b.y, '#d6a36f', 8, 170, 6); for (const e of G.ini) if (!e.morto && dist(e, b) < 72 + e.raio) acerta(e, d, 220); } return; }
+    anda(cx, cy, 300); if (b.cd <= 0) { let m = null; for (const e of G.ini) if (!e.morto && dist(e, p) < 300 && (!m || e.vida > m.vida)) m = e; if (m) { b.modo = 'salta'; b.dur = 0; b.ox = b.x; b.oy = b.y; b.ax = m.x; b.ay = m.y; b.lado = m.x > b.x ? 1 : -1; } }
+  }
 }

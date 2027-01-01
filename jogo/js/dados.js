@@ -2,15 +2,16 @@
 // Todo o balanceamento do jogo mora aqui: mexa nos números sem tocar no motor.
 const CFG = {
   cel: 56, mapa: 38, clareira: 4.3,
-  ondas: 5, durOnda: 26, maxInimigos: 75,
+  ondas: 6, durOnda: 22, // 6 ondas + chefe = 7
+  vidas: 5, vidasMax: 6, renasceCom: .6, maxInimigos: 75,
   heroi: { vida: 100, vel: 190, raio: 80, giro: 3.1, ima: 75, slots: 6 },
   laminaDano: 10, laminaFator: 1.9, tierMax: 7,
   fogueira: [12, 30, 60, 100], oca: [20, 32, 46, 62, 80, 100],
   furiaDur: 5,
   xp: n => 6 + n * 5,
   // começo leve, fim apertado: a fase pesa mais nas últimas ondas
-  escalaVida: (onda, ciclo) => (1 + .25 * (onda - 1) + .13 * (onda - 1) ** 2) * Math.pow(1.55, ciclo * Math.min(1, .2 + .16 * onda)),
-  escalaDano: (onda, ciclo) => (1 + .16 * (onda - 1)) * Math.pow(1.15, ciclo),
+  escalaVida: (onda, ciclo) => (1 + .3 * (onda - 1) + .2 * (onda - 1) ** 2) * Math.pow(1.66, ciclo * Math.min(1, .2 + .16 * onda)),
+  escalaDano: (onda, ciclo) => (1.3 + .24 * (onda - 1)) * Math.pow(1.17, ciclo),
   laminasIniciais: fase => 2 + Math.min(3, Math.floor((fase - 1) / 2)),
   porOnda: (onda, ciclo) => 15 + 8 * onda + Math.min(30, 4 * ciclo),
 };
@@ -30,15 +31,56 @@ const INIMIGO = {
   jacare: { vida: 150, vel: 44,  dano: 18, raio: 27, xp: 6, min: 4 },
 };
 const CHEFE = {
-  mapinguari: { nome: 'Mapinguari', vida: 5200, vel: 58, dano: 22, raio: 50 },
-  mula:       { nome: 'Mula sem cabeça', vida: 4600, vel: 72, dano: 22, raio: 42 },
-  boitata:    { nome: 'Boitatá', vida: 5600, vel: 125, dano: 18, raio: 34 },
+  mapinguari: { nome: 'Mapinguari', vida: 8200, vel: 58, dano: 22, raio: 50 },
+  mula:       { nome: 'Mula sem cabeça', vida: 7200, vel: 72, dano: 22, raio: 42 },
+  boitata:    { nome: 'Boitatá', vida: 8400, vel: 125, dano: 18, raio: 34 },
 };
 const BIOMA = [
-  { nome: 'Mata fechada',  chefe: 'mapinguari', chao: '#4b4630', chao2: '#575036', copa: ['#1f6b4a', '#175a45', '#2b7d4c'], noite: '#06201f' },
-  { nome: 'Serra dos ipês', chefe: 'mula',      chao: '#6b4334', chao2: '#7a4e3c', copa: ['#a8417f', '#8a3377', '#2a6a55'], noite: '#1d0d22' },
-  { nome: 'Brejo aceso',   chefe: 'boitata',    chao: '#33474a', chao2: '#3c5356', copa: ['#2f7f86', '#25666f', '#4b8f63'], noite: '#07182a' },
+ { chao: '#4b4630', chao2: '#575036', copa: ['#1f6b4a', '#175a45', '#2b7d4c'], noite: '#06201f' },
+ { chao: '#6b4334', chao2: '#7a4e3c', copa: ['#a8417f', '#8a3377', '#2a6a55'], noite: '#1d0d22' },
+ { chao: '#33474a', chao2: '#3c5356', copa: ['#2f7f86', '#25666f', '#4b8f63'], noite: '#07182a' },
 ];
+
+// Fases: cada uma tem uma regra própria e dois tesouros. Depois da última, o ciclo recomeça mais forte.
+// Regras: tipo = inimigo frequente, qtd/vel/madeira/ipes/elite = multiplicadores, seq = chefes em sequência
+const FASES = [
+  { nome: 'Mata fechada',       b: 0, chefe: 'mapinguari', txt: 'Aprenda a cortar, acender e girar',      tes: ['figa', 'cuia'] },
+  { nome: 'Serra dos ipês',     b: 1, chefe: 'mula',       txt: 'Manada: queixadas por todo lado',        tes: ['pena', 'moeda'], tipo: 'porco' },
+  { nome: 'Brejo aceso',        b: 2, chefe: 'boitata',    txt: 'Fogos-fátuos atiram: rebata com as lâminas', tes: ['apito', 'boi'], tipo: 'fatuo' },
+  { nome: 'Noite do enxame',    b: 0, chefe: 'mapinguari', txt: 'O dobro de bichos-papões',               tes: ['dente', 'fita'], tipo: 'papao', qtd: 1.5 },
+  { nome: 'Serra seca',         b: 1, chefe: 'mula',       txt: 'Metade da madeira, o triplo de ipês',    tes: ['cesto', 'moeda'], madeira: .5, ipes: 3 },
+  { nome: 'Lagoa dos jacarés',  b: 2, chefe: 'boitata',    txt: 'Jacarés lentos e duros na queda',        tes: ['boi', 'figa'], tipo: 'jacare', qtd: .7 },
+  { nome: 'Mata sem lua',       b: 0, chefe: 'mapinguari', txt: 'Você enxerga pouco. Siga o fogo',        tes: ['dente', 'pena'], escuro: 1 },
+  { nome: 'Serra em chamas',    b: 1, chefe: 'mula',       txt: 'Brasas caem do céu: saia do círculo',    tes: ['cuia', 'apito'], brasas: 1 },
+  { nome: 'Brejo dos gigantes', b: 2, chefe: 'boitata',    txt: 'Inimigos gigantes que largam lâminas',   tes: ['figa', 'fita'], elite: 4, qtd: .8 },
+  { nome: 'Mata com pressa',    b: 0, chefe: 'mapinguari', txt: 'Todo mundo corre mais, menos você',      tes: ['pena', 'boi'], vel: 1.25 },
+  { nome: 'Serra da caçada',    b: 1, chefe: 'mula',       txt: 'Manada e brasas ao mesmo tempo',         tes: ['cesto', 'dente'], tipo: 'porco', brasas: 1 },
+  { nome: 'Coração da mata',    b: 2, chefe: 'mapinguari', txt: 'Os três chefes, um atrás do outro',      tes: ['fita', 'figa'], seq: ['mula', 'boitata'] },
+];
+const fase = n => FASES[(n - 1) % FASES.length];
+const nomeFase = n => fase(n).nome + (n > FASES.length ? ' ' + (Math.floor((n - 1) / FASES.length) + 1) : '');
+const estrelas = perdidos => perdidos <= 1 ? 3 : perdidos <= 3 ? 2 : 1;
+
+// Companheiros. Sobem de nível com pegadas (baús) e moedas.
+const BICHO = {
+  lobo:  { nome: 'Lobo-guará', txt: 'Morde sem parar e atrasa a presa', dano: 13, abre: 1 },
+  arara: { nome: 'Arara',      txt: 'Atira penas em dois inimigos',     dano: 12, abre: 2 },
+  tatu:  { nome: 'Tatu-bola',  txt: 'Rola, derruba mato e empurra todos', dano: 26, abre: 3 },
+  onca:  { nome: 'Onça-pintada', txt: 'Salta no mais forte e fere em volta', dano: 52, abre: 5 },
+};
+const danoBicho = n => 1 + .25 * (n - 1);
+const custoBicho = n => ({ p: 2 + n * 2, m: Math.round(40 * Math.pow(1.4, n - 1)) });
+
+// Acampamento permanente, pago com toras e moedas. Aparece no menu e dentro da partida.
+const CAMP = {
+  fogueira: { nome: 'Fogueira', max: 5, txt: n => `Cura +${n} por segundo` + (n >= 2 ? ' e já começa acesa' : '') },
+  toca:     { nome: 'Toca dos bichos', max: 5, txt: n => `Companheiro +${n * 15}% de dano` + (n >= 3 ? ' e leve dois juntos' : '') },
+  torre:    { nome: 'Torre de vigia', max: 5, txt: n => `Flechas de ${12 * n} de dano perto da base` },
+  cerca:    { nome: 'Cerca de espinhos', max: 5, txt: n => `Fura e segura quem entra: ${8 * n} de dano` },
+  horta:    { nome: 'Horta', max: 5, txt: n => `Dá uma fruta a cada ${34 - n * 4} s` },
+  oca:      { nome: 'Oca', max: 5, txt: n => `+${n} troca${n > 1 ? 's' : ''} de cartas` + (n >= 3 ? ' e uma carta ao começar' : '') },
+};
+const custoCamp = n => ({ t: Math.round(14 * Math.pow(1.75, n)), m: Math.round(25 * Math.pow(1.7, n)) });
 
 // Cartas da partida. max = quantas vezes pode sair.
 const CARTA = {
@@ -51,6 +93,7 @@ const CARTA = {
   ima:    { nome: 'Assobio',        txt: '+50% de alcance da coleta',  ic: 'apito', max: 3, f: p => p.ima *= 1.5 },
   crit:   { nome: 'Olho de onça',   txt: '+10% de chance de crítico',  ic: 'dente', max: 4, f: p => p.crit += .1 },
   lume:   { nome: 'Vaga-lume',      txt: 'Um vaga-lume atira por você', ic: 'lume', max: 4, rara: 1, f: p => p.lume++ },
+  laco:   { nome: 'Laço de amizade', txt: 'Companheiro causa +40% de dano', ic: 'pata', max: 4, f: p => p.laco *= 1.4 },
   slot:   { nome: 'Cinto de cipó',  txt: 'Carregue mais uma lâmina',   ic: 'cesto', max: 2, rara: 1, f: p => p.slots++ },
   rebate: { nome: 'Rebatida',       txt: 'Tiros rebatidos causam o triplo', ic: 'figa', max: 1, f: p => p.rebate = 3 },
 };
@@ -70,7 +113,7 @@ const AMULETO = {
   boi:    { nome: 'Olho-de-boi',      base: 12, txt: v => `-${v}% de dano recebido`, teto: 45 },
   pena:   { nome: 'Pena de arara',    base: 10, txt: v => `+${v}% de velocidade`, teto: 40 },
   dente:  { nome: 'Dente de onça',    base: 8,  txt: v => `+${v}% de crítico`, teto: 50 },
-  fita:   { nome: 'Fita dos pedidos', base: 40, txt: v => `Renasce 1 vez com ${v}% da vida`, teto: 100 },
+  fita:   { nome: 'Fita dos pedidos', base: 15, txt: v => `Renasce com +${v}% de vida`, teto: 40 },
   cuia:   { nome: 'Cuia de açaí',     base: 20, txt: v => `+${v} de vida máxima` },
   apito:  { nome: 'Apito de bambu',   base: 30, txt: v => `Fúria enche ${v}% mais rápido` },
   cesto:  { nome: 'Cesto de palha',   base: 40, txt: v => `+${v}% de madeira` },
@@ -80,7 +123,7 @@ const valorAmu = (id, n) => n ? Math.min(AMULETO[id].teto || 1e9, Math.round(AMU
 
 // Progresso salvo no aparelho
 const SAVE_KEY = 'giro-da-mata-v1';
-const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, viu: false },
+const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, viu: false, estrelas: {}, toras: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'] },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
 const salvar = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch {} };
 const amu = id => SAVE.eq.includes(id) ? valorAmu(id, SAVE.amu[id] || 0) : 0;

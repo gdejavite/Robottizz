@@ -464,6 +464,39 @@ const goalPace = (state, goal, today) => {
   return `${back > 0 ? `${goalAmount(goal, back)} atrás da partida. ` : ""}${left === 1 ? "Falta" : "Faltam"} ${goalAmount(goal, left)}, ${rhythm} por semana.`;
 };
 
+/** Valor da meta no fim de um dia. Nas digitadas, vale o último registro até ali. */
+const goalValueAt = (state, goal, key, today) => {
+  const source = goal.auto && autoSources(state)[goal.auto];
+  if (source) return goal.start + source.read(state, (k) => k <= key && countsForYear(today)(k));
+  if (!goal.log.length) return goal.current;
+  return goal.log.filter((x) => x.date <= key).sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.value ?? goal.start;
+};
+/** O mês de uma meta anual: quanto andou, quanto o mês pedia e se acompanha o ritmo do ano. */
+const goalMonth = (state, goal, month, today) => {
+  const source = goal.auto && autoSources(state)[goal.auto];
+  const end = monthDays(month).at(-1) < today ? monthDays(month).at(-1) : today;
+  // Um valor digitado no dia 1 é a situação de abertura do mês, não avanço dele.
+  const from = goalValueAt(state, goal, source ? addDays(`${month}-01`, -1) : `${month}-01`, today);
+  const value = goalValueAt(state, goal, end, today);
+  const distance = goal.target - goal.start;
+  const direction = Math.sign(distance);
+  const gain = (value - from) * direction;
+  const share = Math.max(0, (goal.target - from) * direction) / (13 - Number(month.slice(5)));
+  const passed = (diffDays(`${YEAR}-01-01`, end) + 1) / 365;
+  const whole = isWhole(goal.unit);
+  const expected = Math.abs(distance) * passed;
+  const done = (value - goal.start) * direction;
+  const status = !distance ? "invalid" : done >= Math.abs(distance) ? "done"
+    : done < (whole ? Math.floor(expected) : expected) - Math.abs(distance) * 0.02 ? "behind" : "ok";
+  return {
+    from, value, gain, status, change: value - from, share: whole ? Math.ceil(share - 1e-6) : share, big: !whole || share >= 1,
+    percent: distance ? wholePercent(clamp((done / Math.abs(distance)) * 100)) : 0,
+  };
+};
+const YEAR_MONTHS = Array.from({ length: 12 }, (_, i) => `${YEAR}-${pad(i + 1)}`);
+const monthsUntil = (today) => YEAR_MONTHS.filter((k) => k <= today.slice(0, 7));
+const signedAmount = (goal, n) => `${n > 0 ? "+" : "\u2212"}${goalAmount(goal, Math.abs(n))}`;
+
 /** Meta de dinheiro guardado e quanto falta por mês até dezembro. */
 const savingPlan = (state, today) => {
   const { save, saveStart } = state.targets;
@@ -1043,7 +1076,10 @@ function buildContext(state, today) {
     const d = dayOf(state, k);
     return `${k} (${weekdayShort(k)}): sono ${hoursText(sleepHours(d))}; água ${sum(d.water)} ml; treino ${d.workout ? "sim" : "não"}; proteína ${sum(d.protein)} g; sem álcool ${d.sober === null ? "sem registro" : d.sober ? "sim" : "não"}; foco ${sum(d.deep)} min; leitura ${sum(d.reading)} pág.; peças ${d.kpis.posts}, leads ${d.kpis.leads}, visitas ${d.kpis.visits}, orçamentos ${d.kpis.quotes}${state.habits.map((h) => `; ${h.name} ${h.kind === "check" ? (sum(d.extra[h.id]) ? "sim" : "não") : `${sum(d.extra[h.id])} ${h.unit}`}`).join("")}.`;
   });
-  const goals = state.goals.map((g) => `${areaOf(state, g.area).label}: ${g.title} (${goalSummary(state, g, today)})`);
+  const goals = state.goals.map((g) => {
+    const moves = monthsUntil(today).map((k) => [k, goalMonth(state, g, k, today).change]).filter(([, n]) => n);
+    return `${areaOf(state, g.area).label}: ${g.title} (${goalSummary(state, g, today)}${moves.length ? `; mudança por mês: ${moves.map(([k, n]) => `${k} ${signedAmount(g, n)}`).join(", ")}` : ""})`;
+  });
   const week = weekOf(today);
   const tasks = state.tasks.filter((x) => x.date >= week[0] && x.date <= addDays(week[6], 7))
     .map((x) => `${x.date} ${x.time || "sem hora"} ${x.title} [${x.area}]${x.done ? " (feito)" : ""}`);
@@ -2875,6 +2911,61 @@ function MoneyView() {
   );
 }
 
+const GOAL_STATUS = { done: "Meta batida", ok: "No ritmo", behind: "Atrás do ritmo", invalid: "Ajustar partida e destino" };
+
+/** As metas do ano vistas pelo mês escolhido, com o acumulado de janeiro a dezembro. */
+function GoalsReview({ month }) {
+  const { state, today, go } = usePlannerContext();
+  const areas = areasOf(state).filter((a) => state.goals.some((g) => g.area === a.id));
+  const name = format(`${month}-01`, { month: "long" });
+  return (
+    <Card className="mt-5" title="Evolução das metas do ano" subtitle={`O que mudou em ${name} e o acumulado mês a mês`}>
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+        {areas.map((area) => (
+          <section key={area.id} className="min-w-0">
+            <h4 className="flex items-center gap-3">
+              <FillIcon icon={area.icon} color={area.color} className="h-9 w-9" />
+              <button type="button" onClick={() => go("metas", area.id)} className={`min-h-11 cursor-pointer rounded text-left font-bold text-[var(--ink)] underline-offset-4 hover:underline ${ring}`}>{area.label}</button>
+            </h4>
+            <ul>
+              {state.goals.filter((g) => g.area === area.id).map((goal) => {
+                const m = goalMonth(state, goal, month, today);
+                return (
+                  <li key={goal.id} className="border-t border-[var(--line)] py-4 first:border-t-0">
+                    <div className="flex items-start justify-between gap-4">
+                      <p className="min-w-0 font-semibold break-words text-[var(--ink)]">{goal.title || "Meta sem nome"}</p>
+                      <p className={`shrink-0 text-right font-bold ${m.change ? "text-[var(--ink)]" : "text-[var(--mute)]"}`}>{m.change ? signedAmount(goal, m.change) : "Sem mudança"}</p>
+                    </div>
+                    <div className="mt-2 flex items-end gap-4">
+                      <p className="min-w-0 flex-1 text-sm text-[var(--mute)]">
+                        <span className={m.status === "behind" || m.status === "invalid" ? "font-medium text-[var(--warn)]" : "font-medium text-[var(--ink)]"}>{GOAL_STATUS[m.status]}</span>
+                        {m.status !== "invalid" && <>, {m.percent}% da meta feita.</>}
+                        {(m.status === "ok" || m.status === "behind") && m.big && ` Para ${name}, o plano é ${goal.target < goal.start ? "reduzir " : ""}${goalAmount(goal, m.share)}.`}
+                      </p>
+                      <div className="flex h-9 shrink-0 items-end gap-0.5" role="img" aria-label={`Acumulado por mês: ${monthsUntil(today).map((k) => `${format(`${k}-01`, { month: "short" })} ${goalMonth(state, goal, k, today).percent}%`).join(", ")}`}>
+                        {YEAR_MONTHS.map((k) => {
+                          const known = k <= today.slice(0, 7);
+                          const percent = known ? goalMonth(state, goal, k, today).percent : 0;
+                          return (
+                            <span key={k} title={known ? `${monthName(k)}: ${percent}%` : `${monthName(k)}: ainda não chegou`} className="flex h-full w-2 items-end overflow-hidden rounded-sm bg-[var(--wash)]">
+                              <span className="w-full rounded-sm" style={{ height: known ? `max(3px, ${percent}%)` : 0, backgroundColor: k === month ? area.color : `color-mix(in srgb, ${area.color} 45%, var(--card))` }} />
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p className="text-sm text-[var(--mute)]">As barrinhas vão de janeiro a dezembro. Nas metas que você atualiza à mão, a evolução só aparece se “Onde estou” for atualizado pelo menos uma vez no mês.</p>
+    </Card>
+  );
+}
+
 function ReviewView() {
   const { state, update, today } = usePlannerContext();
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -2886,6 +2977,8 @@ function ReviewView() {
   const review = { ...blank, ...state.reviews[month] };
   const patch = (change) => update((s) => ({ ...s, reviews: { ...s.reviews, [month]: { ...blank, ...s.reviews[month], ...change } } }));
   const scored = Object.entries(state.reviews).filter(([, r]) => r.score > 0).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12);
+  const yearly = month.startsWith(`${YEAR}-`) && month <= today.slice(0, 7) && state.goals.length > 0;
+  const moved = yearly ? state.goals.filter((g) => goalMonth(state, g, month, today).gain > 0).length : 0;
   const hasData = stats.elapsed.some((k) => state.days[k]);
   return (
     <>
@@ -2899,6 +2992,7 @@ function ReviewView() {
             <Stat value={`${tasks.filter((t) => t.done).length}/${tasks.length}`} label="tarefas feitas" />
             <Stat value={money(m.earned)} label="faturados pelas empresas" />
             <Stat value={money(m.saved)} label="guardados" />
+            {yearly && <Stat value={`${moved}/${state.goals.length}`} label="metas avançaram" />}
           </div>
           {scored.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -2932,6 +3026,7 @@ function ReviewView() {
           {state.tips[`review-${month}`] && <Tip id={`review-${month}`} />}
         </Card>
       </Grid>
+      {yearly && <GoalsReview month={month} />}
     </>
   );
 }

@@ -26,6 +26,10 @@ function arvore(copa, tipo) {
   return sprite(120, 150, 60, 138, c => {
     const s = escuro(copa, .62), l = escuro(copa, 1) ;
     c.fillStyle = '#0005'; c.beginPath(); c.ellipse(6, 0, 34, 10, 0, 0, 7); c.fill();
+    if (tipo > 2) { // rochas da caverna
+      forma(c, ['M-34 2C-40-30-26-62-8-70C12-74 30-44 34 2C16 10-18 10-34 2Z', 'M-36 2C-34-24-28-34-18-36L-12-92L2-58L12-104L20-40C32-34 36-18 36 2C16 10-18 10-36 2Z', 'M-38 2C-42-26-28-46-10-44C4-58 34-40 38 2C18 10-20 10-38 2Z'][tipo - 3], l, s, -6, -7);
+      c.strokeStyle = s; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-10, -30); c.lineTo(-2, -18); c.lineTo(-8, -6); c.stroke(); return;
+    }
     if (tipo === 2) { // palmeira
       forma(c, 'M-8 2C-4-30-10-60 0-86L10-84C4-58 12-28 12 2Z', '#8a5f42', '#5e3d2c');
       for (const [a, k] of [[-2.9, 1], [-.25, 1], [-2.3, .95], [-.85, .95], [-1.57, .8]]) {
@@ -125,6 +129,15 @@ const SPR = {
     for (const a of [-.35, .35]) { c.save(); c.translate(0, -5); c.rotate(a); forma(c, 'M-28-6L28-6L28 6L-28 6Z', '#8a5f42', '#5e3d2c', 0, -4); forma(c, circ(a < 0 ? 28 : -28, 0, 5, 6), '#e0b27c', null, 0, 0, 3); c.restore(); }
     for (const [x, y] of [[-34, 2], [-20, 9], [0, 11], [20, 9], [34, 2]]) forma(c, circ(x, y, 7, 5), '#a9a59b', '#6c6a66', -1, -2, 3);
   }, false),
+  // lugares secretos e enfeites
+  jaula: sprite(120, 120, 60, 104, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 50, 11, 0, 0, 7); c.fill(); forma(c, 'M-46-84C-40-98 40-98 46-84L46-74L-46-74Z', '#a87450', '#6e4630', 0, -5); forma(c, 'M-48-8L48-8L48 4L-48 4Z', '#a87450', '#6e4630', 0, -4); for (const x of [-42, -21, 0, 21, 42]) forma(c, `M${x - 3}-76L${x + 3}-76L${x + 3}-6L${x - 3}-6Z`, '#c98e62', null, 0, 0, 3); }, false),
+  altar: sprite(130, 140, 65, 122, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 56, 12, 0, 0, 7); c.fill(); forma(c, 'M-50 2L-44-16L44-16L50 2Z', '#a9a59b', '#6c6a66', -3, -4); forma(c, 'M-34-16L-28-50L28-50L34-16Z', '#bdb9ae', '#7b7872', -5, 0); forma(c, 'M-42-50L42-50L42-62L-42-62Z', '#a9a59b', '#6c6a66', 0, -4); forma(c, 'M0-22C-16-32-12-46-4-44C-1-43 0-41 0-39C0-41 1-43 4-44C12-46 16-32 0-22Z', '#ff3b4e', null, 0, 0, 3); forma(c, 'M-26-62C-22-74 22-74 26-62Z', '#5d2c70', null); for (const x of [-34, 34]) { forma(c, `M${x - 5}-62L${x - 5}-80L${x + 5}-80L${x + 5}-62Z`, '#fff1d0', null, 0, 0, 3); chama(c, x, -81, .34, x); } chama(c, 0, -70, .8, 1, ['#8a2fc0', '#d86bff', '#ffe0ff']); }, false),
+  caverna: sprite(170, 140, 85, 120, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 78, 14, 0, 0, 7); c.fill(); forma(c, 'M-76 2C-84-40-62-58-50-60C-44-96-4-112 16-98C44-104 66-76 64-58C82-44 82-20 76 2C40 12-40 12-76 2Z', '#7b7186', '#4c4558', -8, -9); forma(c, 'M-36 6C-42-40-22-66 2-66C28-66 42-38 36 6Z', '#15101c', null); forma(c, 'M-22-58L-15-36L-8-62ZM6-64L12-42L20-58Z', '#7b7186', null, 0, 0, 3); c.fillStyle = '#ffe15a'; for (const [x, y] of [[-10, -24], [8, -24]]) { c.beginPath(); c.ellipse(x, y, 4, 5.5, 0, 0, 7); c.fill(); } }, false),
+  mascate: sprite(120, 130, 60, 116, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(4, 2, 46, 11, 0, 0, 7); c.fill(); forma(c, 'M-44-12C-52-60-34-84-10-80C4-76 6-40 2-10Z', '#b9825b', '#7a4f36', -4, -5); forma(c, 'M-40-84L-10-86L-8-72L-42-70Z', '#c8352b', '#8b1f1c', 0, -4); forma(c, 'M-34-50L-10-52L-10-34L-34-32Z', '#dcae5c', null, 0, 0, 3); forma(c, 'M-6-14L-6 0L6 0L6-14ZM12-14L12 0L24 0L24-14Z', '#3a2b4a', null); forma(c, 'M-10-46C-10-54 28-54 28-46L26-12L-8-12Z', '#2f7f86', '#1d5960', -4, -4); forma(c, 'M-12-62C-12-82 30-82 30-62C30-48 20-44 9-44C-2-44-12-48-12-62Z', '#b9703f', '#8b4f2a', -3, -4); forma(c, 'M-30-72C-12-80 30-80 48-72C36-66-18-66-30-72ZM-10-76C-10-100 28-100 28-76Z', '#e8c26a', '#b58a34', -3, -3); c.fillStyle = INK; for (const x of [6, 20]) { c.beginPath(); c.ellipse(x, -60, 3, 4.4, 0, 0, 7); c.fill(); } forma(c, 'M2-52C8-58 18-58 24-52C18-48 8-48 2-52Z', INK, null, 0, 0, 1); }, false),
+  totem: sprite(80, 150, 40, 136, c => { c.fillStyle = '#0005'; c.beginPath(); c.ellipse(3, 0, 26, 8, 0, 0, 7); c.fill(); forma(c, 'M-20 2L-20-112L20-112L20 2Z', '#a87450', '#6e4630', -7, 0); forma(c, 'M-24-112C-26-130-10-132 0-124C10-132 26-130 24-112C22-88-22-88-24-112Z', '#f6bd4e', '#c98a28', -3, -4); olho(c, -9, -110, 5); olho(c, 9, -110, 5); forma(c, 'M-20-70L20-70L20-60L-20-60Z', '#c8352b', null, 0, 0, 3); forma(c, 'M-20-34L0-50L20-34L20-24L0-40L-20-24Z', '#43c9a5', null, 0, 0, 3); forma(c, 'M-20-78L-38-90L-36-74L-20-66ZM20-78L38-90L36-74L20-66Z', '#2f8fe0', null, 0, 0, 3); }, false),
+  rede: sprite(150, 90, 75, 78, c => { for (const x of [-60, 60]) forma(c, `M${x - 5} 2L${x - 4}-66L${x + 4}-66L${x + 5} 2Z`, '#8a5f42', '#5e3d2c', -3, 0, 3.5); forma(c, 'M-58-58C-30-8 30-8 58-58C40-34-40-34-58-58Z', '#ff7ac0', '#c8307c', 0, -5); c.strokeStyle = '#fff1d0'; c.lineWidth = 3; for (const x of [-24, 0, 24]) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x * .9, -25); c.stroke(); } }, false),
+  lanterna: sprite(50, 100, 25, 88, c => { forma(c, 'M-4 2L-3-74L3-74L4 2Z', '#8a5f42', null, 0, 0, 3.5); forma(c, 'M-12-52C-14-72 14-72 12-52C12-40-12-40-12-52Z', '#ffe15a', '#ff8a2b', -3, -4); forma(c, 'M-9-66L9-66L6-74L-6-74Z', '#c8352b', null, 0, 0, 3); }, false),
+  chave: sprite(44, 44, 22, 30, c => { forma(c, 'M-2-6L14 10L10 14L6 10L3 13L-1 9L2 6L-6-2Z', '#ffd23f', '#d9930d', -2, -2, 3); forma(c, circ(-8, -10, 8), '#ffd23f', '#d9930d', -2, -2, 3); forma(c, circ(-9, -11, 3), INK, null, 0, 0, 1); }, false),
   // itens soltos
   madeira: sprite(40, 30, 20, 20, c => { forma(c, 'M-12-6L10-6L10 6L-12 6Z', '#a06b45', '#6e4630', 0, -4, 3); forma(c, circ(11, 0, 4.5, 6), '#edc08a', null, 0, 0, 3); }, false),
   xp: sprite(28, 32, 14, 20, c => forma(c, 'M0-12C8-6 9 2 0 9C-9 2-8-6 0-12Z', '#5df0c0', '#1f9f85', -2, -3, 3), false),
@@ -229,17 +242,17 @@ function chama(c, x, y, s, t, cores = ['#e8391c', '#ff8a2b', '#ffe15a']) {
 // Curupira: cabelo de fogo e pés virados para trás
 function curupira(c, t, and, lado, dor) {
   const p = and ? Math.sin(t * 15) : 0, b = and ? Math.abs(p) * 3 : Math.sin(t * 3) * 1;
-  c.save(); c.scale(lado, 1);
+  const K = SKIN[SAVE.skin] || SKIN.padrao; c.save(); c.scale(lado, 1);
   c.fillStyle = '#0006'; c.beginPath(); c.ellipse(0, 0, 20, 6, 0, 0, 7); c.fill();
   for (const s of [-1, 1]) { const y = Math.max(0, p * s) * -5; forma(c, `M${s * 7 - 4} ${-14 + y}L${s * 7 + 4} ${-14 + y}L${s * 7 + 4} ${y}L${s * 7 - 10} ${y}C${s * 7 - 11} ${y - 5} ${s * 7 - 5} ${y - 6} ${s * 7 - 4} ${y - 7}Z`, '#b9703f', null, 0, 0, 3); }
   c.translate(0, -b);
-  chama(c, -2, -42, .98, t, dor ? ['#fff', '#fff', '#fff'] : undefined);
+  chama(c, -2, -42, .98, t, dor ? ['#fff', '#fff', '#fff'] : K.cab);
   forma(c, 'M-13-28L13-28L12-12L-12-12Z', '#c97e49', '#9a5730', -3, -3, 3.5);
-  forma(c, 'M-15-17L15-17L17-7L11-10L7-5L1-10L-5-5L-9-10L-16-7Z', '#4fa84d', '#2f7436', 0, -3, 3);
+  forma(c, 'M-15-17L15-17L17-7L11-10L7-5L1-10L-5-5L-9-10L-16-7Z', K.saia[0], K.saia[1], 0, -3, 3);
   forma(c, 'M-13-27L-20-17L-15-14L-9-20ZM13-27L20-17L15-14L9-20Z', '#c97e49', null, 0, 0, 3);
   forma(c, 'M-20-44C-30-50-32-44-29-40C-27-36-22-35-19-37ZM20-44C30-50 32-44 29-40C27-36 22-35 19-37Z', '#c97e49', null, 0, 0, 3);
   forma(c, 'M-21-42C-21-60 21-60 21-42C21-30 12-26 0-26C-12-26-21-30-21-42Z', dor ? '#fff' : '#d98d54', dor ? '#fff' : '#ae6637', -4, -4, 3.5);
-  forma(c, 'M-22-46C-20-60-8-62-2-58C4-64 20-60 22-46C16-52 12-50 8-53C2-48-4-53-8-50C-14-52-18-50-22-46Z', '#f0482b', '#b8290f', 0, -3, 3);
+  forma(c, 'M-22-46C-20-60-8-62-2-58C4-64 20-60 22-46C16-52 12-50 8-53C2-48-4-53-8-50C-14-52-18-50-22-46Z', K.fr[0], K.fr[1], 0, -3, 3);
   c.fillStyle = INK; for (const x of [-5, 10]) { c.beginPath(); c.ellipse(x, -40, 3.4, 5, 0, 0, 7); c.fill(); }
   c.fillStyle = '#fff'; c.fillRect(-5, -44, 2.5, 2.5); c.fillRect(10, -44, 2.5, 2.5);
   c.strokeStyle = '#c8352b'; c.lineWidth = 2.5; for (const x of [-15, 15]) { c.beginPath(); c.moveTo(x, -38); c.lineTo(x + 3, -33); c.stroke(); }
@@ -269,6 +282,15 @@ const ICONE = {
   madeira: P('M6 22L48 22L48 46L6 46Z', '#a06b45') + P('M40 34A8 12 0 1 1 56 34A8 12 0 1 1 40 34Z', '#edc08a'),
   pata: P('M32 30C44 30 52 42 48 52C44 60 36 54 32 54C28 54 20 60 16 52C12 42 20 30 32 30Z', '#d9642c') + [[10, 28], [23, 14], [41, 14], [54, 28]].map(([x, y]) => P(`M${x - 6} ${y}a6 8 0 1 0 12 0a6 8 0 1 0-12 0Z`, '#d9642c', 3.5)).join(''),
   tora: P('M6 34L40 34L40 54L6 54Z', '#a06b45') + P('M34 44A7 10 0 1 1 48 44A7 10 0 1 1 34 44Z', '#edc08a') + P('M14 12L48 12L48 32L14 32Z', '#a06b45') + P('M42 22A7 10 0 1 1 56 22A7 10 0 1 1 42 22Z', '#edc08a'),
+  fruta: P('M4 32L60 32L52 60L12 60Z', '#b9825b') + P('M8 30A11 11 0 1 1 30 30ZM34 30A11 11 0 1 1 56 30Z', '#e2382f') + P('M20 26A12 12 0 1 1 44 26A12 12 0 1 1 20 26Z', '#ff8a2b') + P('M32 14C34 4 44 2 48 6C46 14 40 16 32 14Z', '#4fa84d'),
+  chave: P('M26 30L54 52L48 60L42 55L37 61L30 55L35 49L20 37Z', '#ffd23f') + P('M4 20A16 16 0 1 1 36 20A16 16 0 1 1 4 20Z', '#ffd23f') + P('M14 20A6 6 0 1 1 26 20A6 6 0 1 1 14 20Z', INK, 1),
+  coracao: P('M32 58C4 38 2 14 18 8C26 6 32 14 32 18C32 14 38 6 46 8C62 14 60 38 32 58Z', '#ff3b4e'),
+  foice: P('M10 60L30 26L38 30L18 62Z', '#a0673f') + P('M26 30C22 4 50 0 60 22C50 14 42 18 40 34Z', '#dfe9ee'),
+  bume: P('M8 54C2 20 24 2 58 8C62 14 60 20 54 22C32 18 22 30 22 54C18 60 12 60 8 54Z', '#ff8a2b') + P('M10 42L22 42M44 8L44 20', 'none'),
+  machado: P('M14 60L34 16L42 20L22 62Z', '#a0673f') + P('M30 8C44 0 58 8 62 24C54 22 48 26 44 34L26 26Z', '#ffe95c'),
+  espelho: P('M28 42L36 42L38 62L26 62Z', '#ffd23f') + P('M10 24C10 0 54 0 54 24C54 48 10 48 10 24Z', '#ffd23f') + P('M17 24C17 8 47 8 47 24C47 40 17 40 17 24Z', '#9fe9ff') + P('M24 24L32 15', 'none'),
+  loja: P('M8 26L56 26L52 60L12 60Z', '#fff1d0') + P('M4 28L10 6L54 6L60 28C56 36 46 36 42 28C38 36 26 36 22 28C18 36 8 36 4 28Z', '#f0482b'),
+  livro: P('M8 10C18 4 28 6 32 12C36 6 46 4 56 10L56 54C46 50 36 50 32 56C28 50 18 50 8 54Z', '#43c9a5') + P('M32 12L32 56', 'none'),
   estrela: P('M32 4L41 23L61 26L46 40L50 60L32 50L14 60L18 40L3 26L23 23Z', '#ffc928'),
   cadeado: P('M18 30L18 18C18 2 46 2 46 18L46 30', 'none', 7) + P('M10 28L54 28L54 60L10 60Z', '#a9a59b'),
   som: P('M8 24L20 24L36 10L36 54L20 40L8 40Z', INK) + P('M44 22C50 28 50 36 44 42', 'none', 6),

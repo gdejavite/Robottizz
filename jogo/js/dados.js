@@ -1,7 +1,7 @@
 'use strict';
 // Todo o balanceamento do jogo mora aqui: mexa nos números sem tocar no motor.
 const CFG = {
-  cel: 56, mapa: 38, clareira: 4.3,
+  cel: 56, mapa: 44, clareira: 4.3,
   ondas: 6, durOnda: 22, // 6 ondas + chefe = 7
   vidas: 5, vidasMax: 6, renasceCom: .6, maxInimigos: 75,
   heroi: { vida: 100, vel: 190, raio: 80, giro: 3.1, ima: 75, slots: 6 },
@@ -39,6 +39,7 @@ const BIOMA = [
  { chao: '#4b4630', chao2: '#575036', copa: ['#1f6b4a', '#175a45', '#2b7d4c'], noite: '#06201f' },
  { chao: '#6b4334', chao2: '#7a4e3c', copa: ['#a8417f', '#8a3377', '#2a6a55'], noite: '#1d0d22' },
  { chao: '#33474a', chao2: '#3c5356', copa: ['#2f7f86', '#25666f', '#4b8f63'], noite: '#07182a' },
+  { chao: '#3a3440', chao2: '#443d4b', copa: ['#6d6678', '#5c5668', '#7b7186'], noite: '#0c0812' }, // caverna
 ];
 
 // Fases: cada uma tem uma regra própria e dois tesouros. Depois da última, o ciclo recomeça mais forte.
@@ -121,9 +122,98 @@ const AMULETO = {
 };
 const valorAmu = (id, n) => n ? Math.min(AMULETO[id].teto || 1e9, Math.round(AMULETO[id].base * (1 + .4 * (n - 1)))) : 0;
 
+// Armas: definem as lâminas iniciais; as lendárias mudam o jeito de jogar. Repetida sobe de nível (+8% de dano).
+const ARMA = {
+  facao:  { nome: 'Facão velho',       r: 'comum', el: 'aco',  txt: 'Simples e confiável' },
+  foice:  { nome: 'Foice de roça',     r: 'comum', el: 'aco',  txt: 'Gira 12% mais longe', raio: 1.12 },
+  tocha:  { nome: 'Tocha do mato',     r: 'rara',  el: 'fogo', txt: 'Começa com lâminas de brasa' },
+  cabaca: { nome: 'Cabaça de orvalho', r: 'rara',  el: 'gelo', txt: 'Começa com lâminas de orvalho' },
+  farpa:  { nome: 'Farpa de raio',     r: 'rara',  el: 'raio', txt: 'Começa com lâminas de raio' },
+  bume:   { nome: 'Bumerangue do Curupira', r: 'lendaria', el: 'aco', txt: 'As lâminas vão longe e voltam' },
+  machado:{ nome: 'Machado de trovão', r: 'lendaria', el: 'raio', txt: 'Cada árvore derrubada chama raios' },
+  espelho:{ nome: 'Espelho da Iara',   r: 'lendaria', el: 'gelo', txt: 'As lâminas disparam estilhaços' },
+};
+const COR_R = { comum: '', rara: 'raro', lendaria: 'ouro' }, NOME_R = { comum: 'Comum', rara: 'Rara', lendaria: 'Lendária' };
+
+// Segredos espalhados pela mata a cada partida
+const LOCAL = {
+  bau:     { nome: 'Baú guardado',  acao: 'Acorda um gigante',     t: .7 },
+  preso:   { nome: 'Bicho preso',   acao: 'É uma emboscada',       t: .7 },
+  altar:   { nome: 'Altar antigo',  acao: 'Custa 1 coração',       t: 1.8 },
+  caverna: { nome: 'Caverna',       acao: 'Precisa de uma chave',  t: 1 },
+  mascate: { nome: 'Mascate',       acao: 'Compre antes que vá',   t: .5 },
+};
+// Cartas que só o altar oferece
+const CARTA_ALTAR = {
+  sangue: { nome: 'Sangue da terra', txt: 'Cada inimigo derrotado cura 1,5',   ic: 'vida', f: p => p.sangue = 1.5 },
+  arsenal:{ nome: 'Arsenal perdido', txt: '+2 espaços e duas lâminas nível 3', ic: 'machado', f: p => { p.slots += 2; for (let i = 0; i < 2; i++) ganhaLamina(escolhe(Object.keys(ELEM)), 3); } },
+  eterna: { nome: 'Fúria ancestral', txt: 'A Fúria dura 4 s a mais',           ic: 'giro', f: p => p.furiaMais = 4 },
+  pedra:  { nome: 'Pele de pedra',   txt: '-30% de dano recebido',             ic: 'boi',  f: p => p.pele = .7 },
+  visao:  { nome: 'Visão da mata',   txt: '+25% de crítico e revela o mapa',   ic: 'dente', f: p => { p.crit += .25; revelaTudo(); } },
+};
+// Mascate: preços em moedas da partida
+const VENDA = [
+  { id: 'fruta',   nome: 'Cesta de frutas',  txt: 'Vida cheia',              p: 10, ic: 'fruta',   f: () => { G.p.vida = G.p.vidaMax; } },
+  { id: 'chave',   nome: 'Chave da caverna', txt: 'Abre uma caverna',        p: 15, ic: 'chave',   f: () => { G.chaves++; } },
+  { id: 'lamina',  nome: 'Lâmina afiada',    txt: 'Uma lâmina nível 3',      p: 20, ic: 'punho',   f: () => ganhaLamina(escolhe(Object.keys(ELEM)), 3) },
+  { id: 'carta',   nome: 'Carta da sorte',   txt: 'Escolha uma carta',       p: 25, ic: 'estrela', f: () => { G.filaCartas++; } },
+  { id: 'coracao', nome: 'Coração',          txt: 'Mais uma chance',         p: 40, ic: 'coracao', f: () => { G.vidas = Math.min(CFG.vidasMax, G.vidas + 1); } },
+];
+// Pactos: mais difícil, mais prêmio
+const PACTO = {
+  fragil:  { nome: 'Por um fio',     txt: 'Só 2 corações',                      da: 'o dobro de moedas', moedas: 1 },
+  noite:   { nome: 'Breu',           txt: 'A névoa fecha e você vê pouco',      da: '+50% de moedas', moedas: .5 },
+  fome:    { nome: 'Jejum',          txt: 'Frutas e fogueira não curam',        da: 'o dobro de toras' },
+  pressa:  { nome: 'Mata com fome',  txt: 'Inimigos 25% mais rápidos',          da: '1 Baú da Mata se vencer' },
+  chefao:  { nome: 'Chefe ancestral', txt: 'Chefe com 60% mais vida',           da: '+4 pegadas se vencer' },
+};
+const MISSAO = {
+  semfuria: { txt: 'Não use a Fúria',                 ok: () => !G.usouFuria },
+  segredos: { txt: 'Ache 3 segredos',                 ok: () => G.nSeg >= 3 },
+  firme:    { txt: 'Perca no máximo 1 coração',       ok: () => G.perdidos <= 1 },
+  lenha:    { txt: 'Derrube 200 árvores',             ok: () => G.arvores >= 200 },
+  compra:   { txt: 'Compre algo do mascate',          ok: () => G.comprou },
+  cava:     { txt: 'Vença uma caverna',               ok: () => G.nCav >= 1 },
+  gigante:  { txt: 'Derrote 4 gigantes',              ok: () => G.nGig >= 4 },
+  rebate:   { txt: 'Rebata 15 tiros com as lâminas',  ok: () => G.nReb >= 15 },
+  pacto:    { txt: 'Vença com um pacto ativo',        ok: () => G.pactos.length > 0 },
+};
+const MIS_FASE = [['segredos', 'compra', 'firme'], ['lenha', 'cava', 'firme'], ['rebate', 'segredos', 'pacto'], ['gigante', 'semfuria', 'compra'], ['cava', 'segredos', 'firme'], ['lenha', 'pacto', 'semfuria'], ['segredos', 'compra', 'cava'], ['gigante', 'firme', 'pacto'], ['gigante', 'rebate', 'cava'], ['semfuria', 'lenha', 'firme'], ['segredos', 'gigante', 'pacto'], ['cava', 'rebate', 'firme']];
+const missoes = n => MIS_FASE[(n - 1) % MIS_FASE.length];
+const premioMissao = n => 40 + 15 * n;
+
+const SKIN = {
+  padrao: { nome: 'Curupira',        p: 0,    cab: ['#e8391c', '#ff8a2b', '#ffe15a'], fr: ['#f0482b', '#b8290f'], saia: ['#4fa84d', '#2f7436'] },
+  azul:   { nome: 'Fogo azul',       p: 300,  cab: ['#1d62d8', '#3fb4ff', '#d9f7ff'], fr: ['#2f7fe8', '#1a4fa8'], saia: ['#e8b93a', '#b07f18'] },
+  boto:   { nome: 'Noite do boto',   p: 600,  cab: ['#d82a86', '#ff7ac0', '#ffe0f0'], fr: ['#ee4a9e', '#a81f66'], saia: ['#fff1d0', '#c9b38a'] },
+  brejo:  { nome: 'Espírito do brejo', p: 900, cab: ['#178a5a', '#4fe08a', '#eaffb0'], fr: ['#25a86c', '#12693f'], saia: ['#7a4fc0', '#4d2a88'] },
+  ouro:   { nome: 'Rei da mata',     p: 2000, cab: ['#d9930d', '#ffd23f', '#fffbe0'], fr: ['#ffc928', '#c98a10'], saia: ['#c8352b', '#8b1f1c'] },
+};
+const DECOR = {
+  bandeira: { nome: 'Bandeirinhas',  p: 250, txt: 'Festa junina no acampamento' },
+  lanterna: { nome: 'Lanternas',     p: 350, txt: 'Luz quente nos quatro cantos' },
+  totem:    { nome: 'Totem da onça', p: 500, txt: 'Guarda a entrada da base' },
+  rede:     { nome: 'Rede de descanso', p: 400, txt: 'Para depois da batalha' },
+};
+// Baús da loja. Só moedas do jogo; as chances aparecem na tela.
+const BAU = {
+  mata:  { nome: 'Baú da Mata',   p: 120, txt: '3 itens: pegadas, toras ou arma. Cada item tem 20% de ser arma: 15% comum, 4% rara, 1% lendária' },
+  lenda: { nome: 'Baú ancestral', p: 600, txt: '6 pegadas e uma arma garantida: 80% rara, 20% lendária' },
+};
+// Álbum: cada página completa dá um bônus permanente
+const NOME_INI = { seco: 'Corpo-seco', papao: 'Bicho-papão', fatuo: 'Fogo-fátuo', porco: 'Queixada', jacare: 'Filhote da Cuca', mapinguari: 'Mapinguari', mula: 'Mula sem cabeça', boitata: 'Boitatá' };
+const PAGINA = {
+  criaturas: { nome: 'Criaturas', bonus: '+6% de dano',              ids: Object.keys(NOME_INI), tem: k => SAVE.visto[k] },
+  lugares:   { nome: 'Lugares',   bonus: '+15% de moedas',           ids: Object.keys(LOCAL),    tem: k => SAVE.visto[k] },
+  tesouros:  { nome: 'Amuletos',  bonus: '+20 de vida',              ids: Object.keys(AMULETO),  tem: k => SAVE.amu[k] },
+  armas:     { nome: 'Armas',     bonus: '+8% de velocidade do giro', ids: Object.keys(ARMA),    tem: k => SAVE.armas[k] },
+  bichos:    { nome: 'Companheiros', bonus: '+15% de dano dos bichos', ids: Object.keys(BICHO),  tem: k => SAVE.bichos[k] },
+};
+const completa = k => PAGINA[k].ids.every(PAGINA[k].tem);
+
 // Progresso salvo no aparelho
 const SAVE_KEY = 'giro-da-mata-v1';
-const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, viu: false, estrelas: {}, toras: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'] },
+const SAVE = Object.assign({ moedas: 0, fase: 1, recInf: 0, meta: {}, amu: {}, eq: [], mudo: false, viu: false, estrelas: {}, toras: 0, camp: {}, bichos: { lobo: { n: 1, p: 0 } }, comp: ['lobo'], armas: { facao: 1 }, arma: 'facao', skins: ['padrao'], skin: 'padrao', decor: [], pactos: [], mis: {}, visto: {}, baus: 1 },
   (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
 const salvar = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch {} };
 const amu = id => SAVE.eq.includes(id) ? valorAmu(id, SAVE.amu[id] || 0) : 0;

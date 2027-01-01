@@ -66,7 +66,7 @@ nav .novo::after{content:"!";position:absolute;top:-8px;right:-3px;width:22px;he
 #furiaBar{transform-origin:50% 100%;transform:scaleY(0)}#bFuria span{position:relative;font-size:22px;-webkit-text-stroke:4px var(--tinta);paint-order:stroke fill}
 #bFuria.pronta{border-color:var(--ipe);animation:pulsa .7s infinite alternate}@keyframes pulsa{to{transform:scale(1.08)}}
 
-.veu{position:fixed;inset:0;background:#071a19d9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;overflow:auto;text-align:center}
+.veu{position:fixed;inset:0;background:#071a19ee;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;overflow:auto;text-align:center}
 .veu>*{width:100%;max-width:400px;flex:none}
 #cartasLista{display:grid;gap:10px}
 .carta{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;text-align:left;background:var(--papel);padding:10px 14px;box-shadow:inset 0 -6px 0 #e0c48b}
@@ -76,3 +76,16 @@ nav .novo::after{content:"!";position:absolute;top:-8px;right:-3px;width:22px;he
 #fimCorpo .premio{display:block;background:var(--ipe);color:var(--tinta);border:3px solid var(--tinta);border-radius:14px;padding:12px;margin-top:8px}.premio svg{width:56px;height:56px;display:block;margin:auto}
 @media(max-height:620px){h1{font-size:52px}h1 br{display:none}.grande{font-size:24px;padding:8px}}
 @media(prefers-reduced-motion:reduce){#bFuria.pronta,.bau,.bauG .tile{animation:none}}
+
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dois button{font-size:16px;padding:6px;line-height:1.15}
+.sub{display:flex;gap:6px;margin-bottom:12px}.sub button{flex:1;font-size:16px;min-height:44px;background:#15110e88;color:#cfe3d4;padding:0 4px}.sub .on{background:var(--papel);color:var(--tinta)}
+#canto{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));width:88px;display:grid;gap:2px;justify-items:end;text-align:right}#mini{width:88px;height:88px;border:3px solid var(--tinta);border-radius:14px}
+#canto b{font:400 15px/1.15 "Lilita One",sans-serif;-webkit-text-stroke:4px var(--tinta);paint-order:stroke fill}#perigo{color:#ff9a7a}#chaves{color:var(--ipe);font-size:18px!important}
+.chefe{margin-right:98px}
+.peq{margin:0;font-size:17px}#prepMis,#prepPac,#mascLista{display:grid;gap:7px}
+.mis{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;text-align:left;background:#15110e88;border-radius:12px;padding:8px 12px}.mis svg{width:26px;height:26px}.mis.nao svg:first-child{filter:grayscale(1) brightness(.4)}.mis span:last-child{white-space:nowrap}
+.pac{display:grid;grid-template-columns:1fr 30px;gap:10px;align-items:center;text-align:left;background:#33504a;color:var(--papel);padding:7px 12px}.pac strong{display:block;font-size:18px;line-height:1.15}.pac small,.venda small{font:700 14px/1.25 Nunito,sans-serif;display:block}.pac small+small{color:var(--ipe)}.pac i{width:28px;height:28px;border:3px solid var(--tinta);border-radius:8px;background:#15110e88}.pac.on{background:var(--brasa)}.pac.on i{background:var(--ipe)}.pac.on small+small{color:#fff3a8}
+.venda{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;text-align:left;background:var(--papel);padding:7px 12px}.venda .ic{width:44px;height:44px}.venda b .ic{width:1.2em;height:1.2em}.venda:disabled{filter:grayscale(1) brightness(.65)}.venda strong{font-size:19px}
+#premioCorpo{display:grid}h3{margin:20px 0 2px;font:400 23px/1.1 "Lilita One",sans-serif}
+.linha .tile{width:52px;height:52px}.linha .tile .ic{width:38px;height:38px}
+.pag{border-top:2px solid #ffffff22;padding:12px 0}.pag p{margin:2px 0 10px}.pag>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:10px 6px;justify-items:center;text-align:center;font-size:13px;line-height:1.15}.pag .tile{margin:0 auto 4px}.pag .falta .ic{filter:brightness(0);opacity:.55}.pag.ok{background:#ffffff14;border-radius:14px;padding:12px}

@@ -1,7 +1,7 @@
 'use strict';
 const tela = document.getElementById('tela'), X = tela.getContext('2d', { alpha: false });
 let verCamp = false, nitidez = 2, W = 0, Hh = 0, S = 1, DPR = 1; const cam = { x: 0, y: 0 };
-const ARV = BIOMA.map(b => b.copa.map((c, i) => arvore(c, i))), IPE = ipe();
+const ARV = BIOMA.map((b, n) => b.copa.map((c, i) => arvore(c, n === 3 ? i + 3 : i))), IPE = ipe();
 const luz = (cor, r = 128) => { const a = document.createElement('canvas'); a.width = a.height = r * 2; const c = a.getContext('2d'), g = c.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, cor); g.addColorStop(1, cor.slice(0, 7) + '00'); c.fillStyle = g; c.fillRect(0, 0, r * 2, r * 2); return a; };
 const LUZF = luz('#ff8a2b66'), LUZG = luz('#ffe15a77'), LUZC = luz('#4fe0d066'), LUZR = luz('#ff3b4e88');
 const NOITE = BIOMA.map(b => { const a = document.createElement('canvas'); a.width = a.height = 256; const c = a.getContext('2d'), g = c.createRadialGradient(128, 128, 34, 128, 128, 128); g.addColorStop(0, b.noite + '00'); g.addColorStop(.55, b.noite + '77'); g.addColorStop(1, b.noite + 'f2'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return a; });
@@ -29,19 +29,22 @@ function desenha(dt) {
     if (q.k === 'impacto') { X.fillStyle = '#f0482b44'; X.beginPath(); X.ellipse(q.x, q.y, q.r, q.r * .82, 0, 0, 7); X.fill(); X.fillStyle = '#f0482b77'; X.beginPath(); X.ellipse(q.x, q.y, q.r * q.t / q.d, q.r * .82 * q.t / q.d, 0, 0, 7); X.fill(); X.strokeStyle = '#ffd9a0'; X.lineWidth = 4; X.beginPath(); X.ellipse(q.x, q.y, q.r, q.r * .82, 0, 0, 7); X.stroke(); }
     if (q.k === 'linha') { X.save(); X.translate(q.x, q.y); X.rotate(Math.atan2(q.uy, q.ux)); X.fillStyle = '#f0482b55'; X.fillRect(0, -q.r, q.L, q.r * 2); X.fillStyle = '#f0482b88'; X.fillRect(0, -q.r, q.L * q.t / q.d, q.r * 2); X.restore(); }
   }
-  base(G.fog, CFG.fogueira, 'Fogueira', 64); base(G.oca, CFG.oca, 'Oca', 62);
+  const cav = !!G.cav; if (!cav) { base(G.fog, CFG.fogueira, 'Fogueira', 64); base(G.oca, CFG.oca, 'Oca', 62); for (const l of G.locais) if (ve(l, 90)) { X.strokeStyle = l.modo === 'espera' ? '#fff1d0aa' : '#fff1d033'; X.lineWidth = 4; X.setLineDash([12, 10]); X.beginPath(); X.ellipse(l.x, l.y, 62, 46, 0, 0, 7); X.stroke(); X.setLineDash([]); if (l.v > 0) { X.strokeStyle = '#ffc928'; X.lineWidth = 9; X.beginPath(); X.ellipse(l.x, l.y, 62, 46, 0, -1.57, -1.57 + 6.283 * l.v); X.stroke(); } } }
   // luzes
   X.globalCompositeOperation = 'lighter'; const gl = (im, x, y, r) => X.drawImage(im, x - r, y - r, r * 2, r * 2);
-  const K = G.vitrine ? SAVE.camp : G.K, nv = G.vitrine ? 1 + (K.fogueira || 0) * .7 : G.fog.nv; if (nv) gl(LUZF, G.fog.x, G.fog.y - 15, 150 + nv * 26 + Math.sin(G.t * 8) * 6); gl(LUZF, p.x, p.y - 30, G.furiaT > 0 ? 230 : 130);
+  const K = G.vitrine ? SAVE.camp : G.K, nv = G.vitrine ? 1 + (K.fogueira || 0) * .7 : G.fog.nv; if (nv && !cav) gl(LUZF, G.fog.x, G.fog.y - 15, 150 + nv * 26 + Math.sin(G.t * 8) * 6); gl(LUZF, p.x, p.y - 30, G.furiaT > 0 ? 230 : 130);
   for (const i of G.itens) if (i.k === 'lam' && ve(i)) gl(LUZG, i.x, i.y, 62 + Math.sin(G.t * 5) * 6); else if (i.k === 'coracao' && ve(i)) gl(LUZR, i.x, i.y - 10, 95 + Math.sin(G.t * 6) * 12); for (const t of G.tiros) gl(t.meu ? LUZG : LUZC, t.x, t.y, 34);
   X.globalCompositeOperation = 'source-over';
   // tudo que tem altura, ordenado por y e intercalado com as árvores
   const L = []; const add = (y, f) => L.push({ y, f });
   const predio = (s, x, y, n) => add(y, () => { X.save(); X.translate(x, y); const e = .8 + n * .07; X.scale(e, e); if (!G.vitrine && Math.abs(p.x - x) < 55 && p.y < y && y - p.y < SPR[s].oy * e) X.globalAlpha = .4; por(X, SPR[s]); X.restore(); if (n >= 3) bandeira(x + 26, y - SPR[s].oy * e * .55, n); });
-  predio('oca', G.oca.x, G.oca.y, 2 + (K.oca || 0) * .5); for (const s of ['torre', 'horta', 'toca']) { const [x, y] = LOTE[s]; if (K[s]) predio(s, x, y, K[s]); else if (G.vitrine && verCamp) lote(x, y, CAMP[s].nome); }
+  const DEC = SAVE.decor; if (!cav) { predio('oca', G.oca.x, G.oca.y, 2 + (K.oca || 0) * .5); for (const s of ['torre', 'horta', 'toca']) { const [x, y] = LOTE[s]; if (K[s]) predio(s, x, y, K[s]); else if (G.vitrine && verCamp) lote(x, y, CAMP[s].nome); }
   if (K.cerca) for (const q of ESTACAS) if (ve(q)) add(q.y, () => { X.save(); X.translate(q.x, q.y); const e = .75 + K.cerca * .08; X.scale(e, e); por(X, SPR.estaca); X.restore(); });
-  for (const b of G.comp) add(b.y, () => desBicho(b)); add(G.fog.y, () => { por(X, SPR.lenha, G.fog.x, G.fog.y); if (nv) chama(X, G.fog.x, G.fog.y - 8, .75 + nv * .17, G.t); });
+  if (DEC.includes('totem')) add(-60, () => por(X, SPR.totem, 92, -60)); if (DEC.includes('rede')) add(95, () => por(X, SPR.rede, -165, 95)); if (DEC.includes('lanterna')) for (const [x, y] of [[-95, -60], [-85, 150], [95, 155], [90, -20]]) { add(y, () => por(X, SPR.lanterna, x, y)); X.globalCompositeOperation = 'lighter'; gl(LUZG, x, y - 55, 60 + Math.sin(G.t * 6 + x) * 4); X.globalCompositeOperation = 'source-over'; }
+  for (const l of G.locais) if (ve(l, 110)) add(l.y - 1, () => desLocal(l)); }
+  for (const b of G.comp) add(b.y, () => desBicho(b)); if (!cav) add(G.fog.y, () => { por(X, SPR.lenha, G.fog.x, G.fog.y); if (nv) chama(X, G.fog.x, G.fog.y - 8, .75 + nv * .17, G.t); });
   for (const i of G.itens) if (ve(i)) add(i.y, () => desItem(i));
+  if (cav) for (const a of [.8, 2.4, 3.9, 5.5]) add(Math.sin(a) * 250, () => chama(X, Math.cos(a) * 250, Math.sin(a) * 250, .7, G.t + a, ['#8a2fc0', '#d86bff', '#ffe0ff']));
   for (const e of G.ini) if (ve(e, 120)) { add(e.y, () => desIni(e)); if (e.seg) e.seg.forEach((q, n) => add(q.y - 1, () => { const r = 27 - n * 1.6; forma(X, circ(q.x, q.y - 22, r), n % 2 ? '#ff7a2b' : '#ffb03a', '#d8431a', -3, -5); })); }
   for (const q of G.zonas) if (q.k === 'fogo') add(q.y, () => chama(X, q.x, q.y, .75 * Math.min(1, (q.d - q.t) * 2, q.t * 6 + .2), G.t + q.x));
   if (p.vida > 0) add(p.y, () => { X.save(); X.translate(p.x, p.y); if (p.inv > 0 && p.dor <= 0) X.globalAlpha = .55 + Math.sin(G.t * 40) * .3; curupira(X, G.t, p.and, p.lado, p.dor > 0); X.restore(); });
@@ -69,14 +72,18 @@ function desenha(dt) {
   for (const r of G.raios) { for (const [c, w] of [[INK, 8], ['#ffe95c', 4]]) { X.strokeStyle = c; X.lineWidth = w; X.beginPath(); X.moveTo(r.a.x, r.a.y); for (let i = 1; i < 4; i++) X.lineTo(r.a.x + (r.b.x - r.a.x) * i / 4 + Math.sin(i * 9 + r.b.x) * 13, r.a.y + (r.b.y - r.a.y) * i / 4 + Math.cos(i * 7 + r.a.y) * 13); X.lineTo(r.b.x, r.b.y); X.stroke(); } }
   for (const q of G.part) { X.globalAlpha = 1 - q.t / q.d; X.fillStyle = q.cor; X.beginPath(); X.arc(q.x, q.y - q.z, q.r, 0, 7); X.fill(); } X.globalAlpha = 1;
   for (const q of G.zonas) if (q.k === 'anel') { const f = q.t / q.d; X.globalAlpha = 1 - f; X.strokeStyle = q.cor; X.lineWidth = 14 * (1 - f) + 2; X.beginPath(); X.arc(q.x, q.y - 10, q.r * (.3 + .7 * Math.sqrt(f)), 0, 7); X.stroke(); } X.globalAlpha = 1;
+  if (DEC.includes('bandeira') && !cav) bandeirinhas();
+  // névoa e brilho dos segredos
+  if (!G.vitrine && !cav) { X.globalAlpha = .8; X.drawImage(NEVOA, -MEIO * C, -MEIO * C, N * C, N * C); X.globalAlpha = 1; X.globalCompositeOperation = 'lighter'; for (const l of G.locais) if (l.modo === 'espera' && ve(l, 90)) gl(l.k === 'altar' ? LUZR : LUZG, l.x, l.y - 30, 105 + Math.sin(G.t * 4) * 14); X.globalCompositeOperation = 'source-over'; }
   // noite
-  const nz = Math.max(vw, vh) * (G.F.escuro && !G.vitrine ? .8 : 1.5); if (G.F.escuro && !G.vitrine) { X.fillStyle = B.noite; const a = nz - 1; X.fillRect(x0 - 40, y0 - 40, vw * 2 + 80, cam.y - a - y0 + 40); X.fillRect(x0 - 40, cam.y + a, vw * 2 + 80, vh + 40); X.fillRect(x0 - 40, y0 - 40, cam.x - a - x0 + 40, vh * 2 + 80); X.fillRect(cam.x + a, y0 - 40, vw + 40, vh * 2 + 80); }
+  const nz = Math.max(vw, vh) * ((G.F.escuro || (tem('noite') && !G.vitrine)) && !G.vitrine ? .8 : 1.5); if ((G.F.escuro || tem('noite')) && !G.vitrine) { X.fillStyle = B.noite; const a = nz - 1; X.fillRect(x0 - 40, y0 - 40, vw * 2 + 80, cam.y - a - y0 + 40); X.fillRect(x0 - 40, cam.y + a, vw * 2 + 80, vh + 40); X.fillRect(x0 - 40, y0 - 40, cam.x - a - x0 + 40, vh * 2 + 80); X.fillRect(cam.x + a, y0 - 40, vw + 40, vh * 2 + 80); }
   X.drawImage(NOITE[G.bioma], cam.x - nz, cam.y - nz, nz * 2, nz * 2);
-  X.textAlign = 'center'; rotulo(G.fog, CFG.fogueira, 'Fogueira', 66); rotulo(G.oca, CFG.oca, 'Oca', 84); for (const q of G.txt) { X.globalAlpha = Math.min(1, (0.7 - q.t) * 4); txt(q.s, q.x, q.y - 40 * Math.sqrt(q.t), q.g * (q.t < .08 ? 1.35 : 1), q.cor); } X.globalAlpha = 1;
+  X.textAlign = 'center'; if (!cav) { rotulo(G.fog, CFG.fogueira, 'Fogueira', 66); rotulo(G.oca, CFG.oca, 'Oca', 84); for (const l of G.locais) if (ve(l, 90) && l.achado && l.modo === 'espera') { txt(LOCAL[l.k].nome, l.x, l.y + 70, 19, '#ffc928'); txt(l.k === 'caverna' ? (G.chefe ? 'Fechada até vencer o chefe' : G.chaves ? 'Entrar: 40 s de luta' : LOCAL.caverna.acao) : l.k === 'mascate' ? `Vai embora em ${Math.ceil(l.ate)} s` : l.k === 'altar' && !G.vidas ? 'Você não tem corações' : LOCAL[l.k].acao, l.x, l.y + 90, 15, '#fff1d0', 4); } } for (const q of G.txt) { X.globalAlpha = Math.min(1, (0.7 - q.t) * 4); txt(q.s, q.x, q.y - 40 * Math.sqrt(q.t), q.g * (q.t < .08 ? 1.35 : 1), q.cor); } X.globalAlpha = 1;
   if (!G.vitrine && p.vida > 0) { const w = 58, y = p.y + 13; X.fillStyle = INK; X.fillRect(p.x - w / 2 - 3, y - 3, w + 6, 13); X.fillStyle = '#5a2b25'; X.fillRect(p.x - w / 2, y, w, 7); X.fillStyle = p.vida / p.vidaMax < .3 ? '#ff4a33' : '#7be08a'; X.fillRect(p.x - w / 2, y, w * p.vida / p.vidaMax, 7); }
-  if (!G.vitrine && G.vidas <= 3 && G.itens.includes(G.cor) && !ve(G.cor, -30)) seta(G.cor, '#ff3b4e', x0, x1, y0, y1);
+  const masc = !cav && G.locais.find(l => l.k === 'mascate'); if (masc && !ve(masc, -30) && !masc.comprados.length) seta(masc, '#43c9a5', x0, x1, y0, y1);
+  if (!G.vitrine && !cav && G.vidas <= 3 && G.itens.includes(G.cor) && !ve(G.cor, -30)) seta(G.cor, '#ff3b4e', x0, x1, y0, y1);
   if (G.chefe && !ve(G.chefe, -40)) seta(G.chefe, '#f0482b', x0, x1, y0, y1);
-  else if (!G.vitrine && G.madeira >= (CFG.fogueira[G.fog.nv] ?? 1e9) - G.fog.pago && dist(p, G.fog) > 260) seta(G.fog, '#ffc928', x0, x1, y0, y1);
+  else if (!G.vitrine && !cav && G.madeira >= (CFG.fogueira[G.fog.nv] ?? 1e9) - G.fog.pago && dist(p, G.fog) > 260) seta(G.fog, '#ffc928', x0, x1, y0, y1);
   if (joy.on) { X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = .4; X.fillStyle = INK; X.beginPath(); X.arc(joy.x, joy.y, 52, 0, 7); X.fill(); X.globalAlpha = .85; X.fillStyle = '#fff1d0'; X.beginPath(); X.arc(joy.x + IN.x * 42, joy.y + IN.y * 42, 23, 0, 7); X.fill(); X.globalAlpha = 1; }
 }
 function seta(o, cor, x0, x1, y0, y1) { const a = Math.atan2(o.y - cam.y, o.x - cam.x), R = Math.min(x1 - x0, y1 - y0) * .42; X.save(); X.translate(cam.x + Math.cos(a) * R, cam.y + Math.sin(a) * R); X.rotate(a); forma(X, 'M20 0L-10-16L-4 0L-10 16Z', cor, null); X.restore(); }
@@ -92,6 +99,23 @@ function desItem(i) {
   if (i.k === 'lam') { X.save(); X.translate(i.x, y - 14); X.rotate(-.9); X.scale(1.15, 1.15); por(X, lamSpr(i.el, i.v)); X.restore(); } else { if (i.k === 'xp' && i.v > 1) { X.save(); X.translate(i.x, y); X.scale(1.5, 1.5); por(X, SPR.xp); X.restore(); } else por(X, SPR[i.k], i.x, y - 4); }
 }
 function bandeira(x, y, n) { const o = Math.sin(G.t * 4 + x) * 3; forma(X, `M${x} ${y}L${x} ${y - 34}`, '#0000', null, 0, 0, 4); forma(X, `M${x} ${y - 34}C${x + 9} ${y - 38 + o} ${x + 14} ${y - 28 + o} ${x + 24} ${y - 33 + o}L${x + 22} ${y - 18 + o}C${x + 14} ${y - 15 + o} ${x + 8} ${y - 22} ${x} ${y - 18}Z`, n >= 5 ? '#ffc928' : '#f0482b', null, 0, 0, 3); }
+function desLocal(l) {
+  const f = l.modo === 'feito'; X.save(); X.translate(l.x, l.y); if (f) X.globalAlpha = .45;
+  if (l.k === 'bau') { X.scale(.72, .72); por(X, SPR.bau); } else if (l.k === 'preso') { if (!f) { X.save(); X.translate(0, -8); X.scale(.72, .72); por(X, SPR[l.bicho]); X.restore(); } por(X, SPR.jaula); } else por(X, SPR[l.k], 0, l.k === 'mascate' ? -Math.abs(Math.sin(G.t * 3)) * 3 : 0); X.restore();
+}
+function bandeirinhas() {
+  const P = [[-168, -175], [0, -215], [150, -150], [170, 20]]; const cor = ['#f0482b', '#ffc928', '#43c9a5', '#ff7ac0', '#3fb4ff'];
+  for (let i = 0; i < 3; i++) { const [a, b] = P[i], [c, d] = P[i + 1], at = t => [a + (c - a) * t, b + (d - b) * t + Math.sin(t * 3.1416) * 34]; X.strokeStyle = INK; X.lineWidth = 2.5; X.beginPath(); for (let t = 0; t <= 1.01; t += .1) X.lineTo(...at(t)); X.stroke(); for (let k = 0; k < 7; k++) { const [x, y] = at((k + .5) / 7), o = Math.sin(G.t * 3 + k + i) * 2; forma(X, `M${x - 7} ${y}L${x + 7} ${y}L${x + 7 + o} ${y + 17}L${x + o} ${y + 11}L${x - 7 + o} ${y + 17}Z`, cor[(k + i * 2) % 5], null, 0, 0, 2.5); } }
+}
+const mm = document.getElementById('mini'), MC = mm.getContext('2d');
+function minimapa() {
+  const k = mm.width / N, c = MC, pt = (x, y, r, cor) => { c.fillStyle = INK; c.beginPath(); c.arc((x / C + MEIO) * k, (y / C + MEIO) * k, r + 2.5, 0, 7); c.fill(); c.fillStyle = cor; c.beginPath(); c.arc((x / C + MEIO) * k, (y / C + MEIO) * k, r, 0, 7); c.fill(); };
+  c.fillStyle = BIOMA[G.bioma % 3].copa[1]; c.fillRect(0, 0, mm.width, mm.width); const v = G.cav ? G.cav.fora.arv : G.arv; c.fillStyle = BIOMA[G.cav ? G.cav.fora.bioma : G.bioma].chao2; for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (!v[j * N + i]) c.fillRect(i * k, j * k, k + .5, k + .5);
+  c.globalAlpha = .85; c.imageSmoothingEnabled = false; c.drawImage(NEVOA, 0, 0, mm.width, mm.width); c.globalAlpha = 1; pt(0, 0, 5, '#ff8a2b');
+  c.font = '26px "Lilita One",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = INK;
+  for (const l of G.locais) if (l.modo !== 'feito') { if (l.achado) pt(l.x, l.y, 7, { bau: '#c77be0', altar: '#ff3b4e', caverna: '#cfc6dd', preso: '#7be08a', mascate: '#43c9a5' }[l.k]); else { const x = (l.x / C + MEIO) * k, y = (l.y / C + MEIO) * k; c.strokeText('?', x, y); c.fillStyle = '#ffc928'; c.fillText('?', x, y); } }
+  if (G.chefe) pt(G.chefe.x, G.chefe.y, 7, '#f0482b'); if (!G.cav) pt(G.p.x, G.p.y, 6, '#fff');
+}
 function lote(x, y, nome) { X.strokeStyle = '#fff1d099'; X.lineWidth = 3; X.setLineDash([10, 8]); X.beginPath(); X.ellipse(x, y - 8, 48, 30, 0, 0, 7); X.stroke(); X.setLineDash([]); forma(X, `M${x - 9} ${y - 8}L${x + 9} ${y - 8}M${x} ${y - 17}L${x} ${y + 1}`, '#0000', null, 0, 0, 5); }
 function desBicho(b) {
   const q = b.and ? Math.sin(b.t * 16) : Math.sin(b.t * 3) * .3; X.save(); X.translate(b.x, b.y); X.fillStyle = '#0005'; X.beginPath(); X.ellipse(0, 0, 22, 7, 0, 0, 7); X.fill(); X.translate(0, -(b.z || 0));

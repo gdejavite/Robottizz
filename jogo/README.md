@@ -51,3 +51,7 @@ Alvo com habilidade 0: fases 1 a 9 sem perder corações; 10 a 50 vence perdendo
 - **Pactos e missões**: `PACTO` e `MIS_FASE`; missão paga uma vez por região, as três dão um Baú da Mata.
 - **Loja**: `BAU`, `SKIN`, `DECOR`, só com moedas do jogo. Se mudar as chances em `abreBauLoja`, mude o texto em `BAU`.
 - **Armas e álbum**: `ARMA` e `PAGINA`; cada página completa dá um bônus permanente.
+
+## Capa e ícone
+
+`node jogo/marca/gera.cjs` redesenha todas as imagens de `marca/` com a arte do jogo em alta resolução.
